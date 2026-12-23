@@ -94,7 +94,7 @@ Run play(const double* c, const Amp& e, int hold, int after, bool again) {
     std::memset(&frame, 0, sizeof frame);
     cocoa::display_reset(state);
     Run r = {14695981039346656037ull, 0, 0, 0, -1, 0, 0};
-    for (int t = 0; t < 6; ++t) cocoa::display(state, input, frame);
+    for (int t = 0; t < 6; ++t) cocoa::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     const Node resting = frame.nodes[cocoa::node::spoon];
     static int count[4096];
     const int frames = hold + after;
@@ -102,7 +102,7 @@ Run play(const double* c, const Amp& e, int hold, int after, bool again) {
         if (t == 0 || (again && t == hold + 30)) { ++input.note_serial; input.held_notes = 1; }
         if (t == hold || (again && t == hold + 60)) { ++input.note_off_serial; input.held_notes = 0; }
         last = frame;
-        cocoa::display(state, input, frame);
+        cocoa::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         if (!valid(frame)) { std::printf("FAIL frame %d: not valid\n", t); ++failures; }
         r.hash = fnv(r.hash, &frame, sizeof frame);
         const int n = count[t] = changed();

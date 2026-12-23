@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sdk": "1.10",
+  "sdk": "^2.0",
   "kind": "sample",
   "description": "Apparitions between the ears: tuned resonators split harmonics, beat and circle round the listener's head.",
   "base": "sampler",

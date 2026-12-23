@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "recur",
   "name": "Recur",
   "parameters": [
@@ -12,7 +12,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 0,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "grid",
@@ -21,12 +23,23 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "2",
-          "4",
-          "8"
+          {
+            "id": "choice0",
+            "label": "2"
+          },
+          {
+            "id": "choice1",
+            "label": "4"
+          },
+          {
+            "id": "choice2",
+            "label": "8"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 1,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "slice",
@@ -35,15 +48,35 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "hiss",
-          "64th",
-          "32nd",
-          "16th",
-          "8th",
-          "4th"
+          {
+            "id": "hiss",
+            "label": "hiss"
+          },
+          {
+            "id": "choice1",
+            "label": "64th"
+          },
+          {
+            "id": "choice2",
+            "label": "32nd"
+          },
+          {
+            "id": "choice3",
+            "label": "16th"
+          },
+          {
+            "id": "choice4",
+            "label": "8th"
+          },
+          {
+            "id": "choice5",
+            "label": "4th"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 2,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "map",
@@ -52,15 +85,35 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "cat",
-          "baker",
-          "gold",
-          "pell",
-          "shear",
-          "hex"
+          {
+            "id": "cat",
+            "label": "cat"
+          },
+          {
+            "id": "baker",
+            "label": "baker"
+          },
+          {
+            "id": "gold",
+            "label": "gold"
+          },
+          {
+            "id": "pell",
+            "label": "pell"
+          },
+          {
+            "id": "shear",
+            "label": "shear"
+          },
+          {
+            "id": "hex",
+            "label": "hex"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 3,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "step",
@@ -71,7 +124,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 4,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "rate",
@@ -80,17 +135,43 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "off",
-          "4 bars",
-          "2 bars",
-          "1 bar",
-          "half",
-          "4th",
-          "8th",
-          "16th"
+          {
+            "id": "off",
+            "label": "off"
+          },
+          {
+            "id": "choice1",
+            "label": "4 bars"
+          },
+          {
+            "id": "choice2",
+            "label": "2 bars"
+          },
+          {
+            "id": "choice3",
+            "label": "1 bar"
+          },
+          {
+            "id": "half",
+            "label": "half"
+          },
+          {
+            "id": "choice5",
+            "label": "4th"
+          },
+          {
+            "id": "choice6",
+            "label": "8th"
+          },
+          {
+            "id": "choice7",
+            "label": "16th"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 5,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "depth",
@@ -101,7 +182,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 6,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "chrd",
@@ -110,16 +193,39 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "off",
-          "dtun",
-          "oct",
-          "5th",
-          "maj",
-          "min",
-          "harm"
+          {
+            "id": "off",
+            "label": "off"
+          },
+          {
+            "id": "dtun",
+            "label": "dtun"
+          },
+          {
+            "id": "oct",
+            "label": "oct"
+          },
+          {
+            "id": "choice3",
+            "label": "5th"
+          },
+          {
+            "id": "maj",
+            "label": "maj"
+          },
+          {
+            "id": "min",
+            "label": "min"
+          },
+          {
+            "id": "harm",
+            "label": "harm"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 7,
+      "unit": "none",
+      "caption": "enumLabel"
     }
   ],
   "presets": {
@@ -221,5 +327,85 @@
       "texts": 18,
       "palette": 16
     }
+  },
+  "savedOrder": {
+    "parameters": [
+      [
+        "fit",
+        false,
+        []
+      ],
+      [
+        "grid",
+        false,
+        [
+          "choice0",
+          "choice1",
+          "choice2"
+        ]
+      ],
+      [
+        "slice",
+        false,
+        [
+          "hiss",
+          "choice1",
+          "choice2",
+          "choice3",
+          "choice4",
+          "choice5"
+        ]
+      ],
+      [
+        "map",
+        false,
+        [
+          "cat",
+          "baker",
+          "gold",
+          "pell",
+          "shear",
+          "hex"
+        ]
+      ],
+      [
+        "step",
+        false,
+        []
+      ],
+      [
+        "rate",
+        false,
+        [
+          "off",
+          "choice1",
+          "choice2",
+          "choice3",
+          "half",
+          "choice5",
+          "choice6",
+          "choice7"
+        ]
+      ],
+      [
+        "depth",
+        false,
+        []
+      ],
+      [
+        "chrd",
+        false,
+        [
+          "off",
+          "dtun",
+          "oct",
+          "choice3",
+          "maj",
+          "min",
+          "harm"
+        ]
+      ]
+    ],
+    "shift": []
   }
 }

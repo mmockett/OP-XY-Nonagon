@@ -1,5 +1,5 @@
 #include "core.h"
-#include <opxy/q31.hpp>
+#include <opxy/math/Q31.hpp>
 
 // Drop: each note drops a drop of liquid on a hot skillet (leidenfrost.h).
 //

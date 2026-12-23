@@ -83,7 +83,7 @@ int main(int argc, char** argv) {
             if (n == 10) { input.note_serial = 1; input.held_notes = 1; }
             if (n == 120) { input.note_off_serial = 1; input.held_notes = 0; }
             before = frame;
-            drop::display(state, input, frame);
+            drop::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             if (n >= 120 + 60 && std::memcmp(&frame.nodes, &before.nodes, sizeof frame.nodes)) {
                 std::printf("FAIL the screen still moves %.2f s after release at life %d/4\n", (n - 120) / 60.0, life);
                 ok = false;
@@ -196,7 +196,7 @@ static Churn run(const char* scenario, double fps, const std::vector<double>& sn
         input.elapsed = n ? tick : 0;
         for (unsigned i = 0; i < 8; ++i) input.slots[i] = q31(controls[i]);
         for (unsigned i = 0; i < 4; ++i) input.parameters[i] = input.slots[i];
-        drop::display(state, input, frame);
+        drop::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         // The voice, block by block to the same time.
         if (voice_on) {
             voice_blocks += 44100.0 / 64 / fps;

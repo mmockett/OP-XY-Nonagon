@@ -1,10 +1,8 @@
 #pragma once
-#include <opxy/page_header.hpp>
+#include <opxy/ui/PageHeader.hpp>
+#include <opxy_generated/ghost/parameters.hpp>
 
 namespace ghost {
-// Matches resources.display: paths, points, nodes, texts, palette (README, "Screen").
-using Frame = opxy::draw::Frame<4, 64, 127, 18, 16>;
-
 // Nodes: the apparition, its twin in the glass, its mouth and the chalk path
 // it walks (the paths), the header's bar, its halos, two more apparitions for
 // more held notes, the twin's own halos and mouth, the cover over the hint

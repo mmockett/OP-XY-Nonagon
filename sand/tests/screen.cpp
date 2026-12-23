@@ -82,7 +82,7 @@ void check_paths(const F& f, const char* when) {
     }
     for (unsigned i = 0; i < F::node_count; ++i) {
         const Node& m = f.nodes[i];
-        if (!placement(m.x, m.y, m.scale) || !rotation_valid(m.cos, m.sin) || m.shade >= F::palette_count || m.paint > fill_and_stroke) {
+        if (!placement(m.x, m.y, m.scale) || !rotation_valid(m.cos, m.sin) || m.shade >= F::palette_count || m.paint > opxy::draw::Paint::fill_and_stroke) {
             std::printf("%s: node %u is invalid\n", when, i);
             ++failures;
         }
@@ -127,7 +127,7 @@ int check_captions() {
             }
             input.track = 1;
             sand::display_reset(state);
-            sand::display(state, input, frame);
+            sand::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             for (int i = 0; i < 4; ++i) {
                 values.insert(frame.header[i]);
                 titles.insert(frame.texts[i].chars);      // the bright row's titles
@@ -177,7 +177,7 @@ int main() {
                 input.elapsed = 34;
                 if (t == 3) { input.note_serial = 1; input.held_notes = 1; }
                 if (t == 93) { input.held_notes = 0; input.note_off_serial = 1; }
-                sand::display(state, input, frame);
+                sand::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
                 char when[80];
                 std::snprintf(when, sizeof when, "control %d setting %d frame %d", control, s, t);
                 if (!valid(frame)) { std::printf("%s: invalid frame\n", when); ++failures; }

@@ -150,7 +150,7 @@ int main() {
                 if (n == 61 || n == 62) ++input.note_serial;
                 if (envelope) input.held_notes = n >= 6 && n < 120 ? (n < 60 ? 1 : n < 62 ? n - 58 : 4) : 0;
                 input.elapsed = n ? 17 : 0;
-                drop::display(state, input, frame);
+                drop::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
                 char when[96];
                 std::snprintf(when, sizeof when, "%s %d at %.2f s%s", names[control], step * 25, n / 60.0, envelope ? " under a long envelope" : "");
                 for (unsigned p = 0; p < drop::Frame::path_count; ++p) {

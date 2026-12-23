@@ -1,6 +1,6 @@
 // Written by tools/make_panel.py: do not edit.
 #pragma once
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 
 namespace mach {
 namespace plate {

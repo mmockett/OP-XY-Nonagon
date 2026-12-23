@@ -1,29 +1,30 @@
 // Renders a short phrase on every preset as stereo WAVs, for headphones:
-//   clang++ -std=c++11 -O2 -I<sdk>/sdk/include tools/render.cpp -o render && ./render <folder>
+//   clang++ -std=c++17 -O2 -DOPXY_SDK_V2 -I.opxy/generated -I<sdk>/sdk/include tools/render.cpp -o render && ./render <folder>
 // Notes sound together through Ghost as on the device (tests/analysis.h's
 // play: each a voice, sharing the line pool), under a simple envelope
 // standing in for the OP-XY's, at the engine's own level.
 #include "../tests/analysis.h"
 #include <cstdio>
+#include <fstream>
 #include <string>
 
 namespace {
 using namespace measure;
 
 void write_wav(const std::string& path, const std::vector<double>& left, const std::vector<double>& right) {
-    FILE* f = std::fopen(path.c_str(), "wb");
+    std::ofstream f(path, std::ios::binary);
     if (!f) { std::printf("cannot write %s\n", path.c_str()); return; }
     const u32 frames = u32(left.size()), bytes = frames * 4;
-    auto u32le = [&](u32 v) { std::fputc(v & 255, f); std::fputc((v >> 8) & 255, f); std::fputc((v >> 16) & 255, f); std::fputc(v >> 24, f); };
-    auto u16le = [&](u32 v) { std::fputc(v & 255, f); std::fputc((v >> 8) & 255, f); };
-    std::fwrite("RIFF", 1, 4, f); u32le(36 + bytes); std::fwrite("WAVEfmt ", 1, 8, f);
+    auto u16le = [&](u32 v) { f.put(char(v & 255)); f.put(char((v >> 8) & 255)); };
+    auto u32le = [&](u32 v) { u16le(v); u16le(v >> 16); };
+    f << "RIFF"; u32le(36 + bytes); f << "WAVEfmt ";
     u32le(16); u16le(1); u16le(2); u32le(44100); u32le(44100 * 4); u16le(4); u16le(16);
-    std::fwrite("data", 1, 4, f); u32le(bytes);
+    f << "data"; u32le(bytes);
     for (u32 i = 0; i < frames; ++i) {
         u16le(u32(i32(std::lround(std::fmax(-1.0, std::fmin(1.0, left[i])) * 32767)) & 0xffff));
         u16le(u32(i32(std::lround(std::fmax(-1.0, std::fmin(1.0, right[i])) * 32767)) & 0xffff));
     }
-    std::fclose(f);
+    f.close();
     const std::vector<double> m = fold(left, right);
     std::printf("%-28s %5.1f s  peak %6.1f dBFS  RMS %6.1f dBFS  mono %+5.1f dB\n", path.substr(path.rfind('/') + 1).c_str(),
                 frames / 44100.0, db(std::fmax(peak(left), peak(right))),

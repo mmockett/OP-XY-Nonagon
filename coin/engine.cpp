@@ -1,5 +1,5 @@
 #include "core.h"
-#include <opxy/q31.hpp>
+#include <opxy/math/Q31.hpp>
 
 // Coin: each note spins one to four Euler's disks on a base. The contact
 // point's rolling strikes form a pulse train that rings the disk (its ring is

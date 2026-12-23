@@ -163,13 +163,13 @@ inline void display_reset(DisplayState& state) {
     state.started = 0;
 }
 
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SynthScreenInput& input, Frame& frame) {
     using namespace opxy::draw;
     using namespace screen;
-    const u32 figure = choice(input.slots[0], kFigures);
-    const u32 plate_index = choice(input.slots[4], 3);
-    const i32 bow = control(input.slots[1]), sand = control(input.slots[2]), grain = control(input.slots[3]),
-              settle = control(input.slots[5]), tilt = control(input.slots[6]), shake = control(input.slots[7]);
+    const u32 figure = choice(input.slots()[0], kFigures);
+    const u32 plate_index = choice(input.slots()[4], 3);
+    const i32 bow = control(input.slots()[1]), sand = control(input.slots()[2]), grain = control(input.slots()[3]),
+              settle = control(input.slots()[5]), tilt = control(input.slots()[6]), shake = control(input.slots()[7]);
     const Material mat = material(plate_index == 2 ? 32767 : static_cast<i32>(plate_index) * 16384);
 
     // The header: both pages, in the units the sound uses: the figure's mode
@@ -179,7 +179,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // (tests/screen.cpp measures them).
     const char* const titles[8] = {"Figure", "Bow", "Sand", "Grain", "Plate", "Settle", "Tilt", "Shake"};
     char values[8][header_capacity];
-    for (u32 i = 0; i < 8; ++i) header_amount(values[i], header_capacity, input.slots[i]);
+    for (u32 i = 0; i < 8; ++i) header_amount(values[i], header_capacity, input.slots()[i]);
     copy(values[0], header_capacity, kFigureName[figure]);
     number(values[2], header_capacity, static_cast<u32>(sand * static_cast<i32>(kGrains) + 16384) >> 15, 0, "");
     // The grain's size, from 0.06 mm (fine dust) to 7.7 mm (a stone), as tenths or whole millimetres.
@@ -201,20 +201,20 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // Notes. A note while the plate is silent pours fresh sand; one while it
     // still sounds keeps the sand, as the sound's notes do. Every note strikes
     // the plate as hard as it is not bowed, and the strike jolts the sand.
-    const bool fresh = !state.started || !state.notes.initialized || state.notes.track != input.track;
+    const bool fresh = !state.started || !state.notes.initialized || state.notes.track != input.track().firmwareIndex();
     state.notes.update(input);
     // What the last frame heard of the plate, through the amp envelope (Q15;
     // all of it without one): a plate the envelope has silenced pours fresh sand.
     const i32 was = nonagon_amp::known(state.amp) ? nonagon_amp::level(state.amp) : 32768;
-    const bool started = !fresh && state.serial != input.note_serial;
-    const i32 dt = clamp(input.elapsed, 0, 102);
+    const bool started = !fresh && state.serial != input.noteSerial();
+    const i32 dt = clamp(input.elapsed(), 0, 102);
     const i32 strike = strike_share(bow);
     const i32 tilt_target = -(tilt * kTiltMost / 32767) * unit;  // the far (left) edge goes down
     bool poured = false;
     if (fresh) {
-        state.seed = input.track * 2654435761u | 1u;
+        state.seed = input.track().firmwareIndex() * 2654435761u | 1u;
         pour(state.grains, grains_shown, state.seed);
-        state.serial = input.note_serial;
+        state.serial = input.noteSerial();
         state.swing = state.ring = 0;
         state.jolted = 0;
         state.clock = 0;
@@ -222,8 +222,8 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         state.stroke = 0;
         state.tilt = tilt_target;
         state.struck = kRebound;
-    } else if (state.serial != input.note_serial) {
-        state.serial = input.note_serial;
+    } else if (state.serial != input.noteSerial()) {
+        state.serial = input.noteSerial();
         if (((state.swing + state.ring) * was >> 15) < kSilent) {
             pour(state.grains, grains_shown, state.seed);
             poured = true;
@@ -234,14 +234,14 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         state.struck = 0;
     }
     state.since = state.since > (1 << 20) ? state.since : state.since + dt;
-    const bool unknown = input.held_notes > 128;
+    const bool unknown = input.heldNotes().valueOr(opxy::draw::notes_unavailable) > 128;
     // With the amp envelope known, the voice bows the plate until the
     // envelope ends the sound, and the sand hears the swing at the envelope's
     // level; without it, the plate is bowed while keys are held.
     const bool follows = nonagon_amp::follow(state.amp, input, started);
     const i32 heard = follows ? nonagon_amp::level(state.amp) : 32768;  // Q15
     const bool held = follows ? nonagon_amp::sounding(state.amp) && heard > 0
-                              : unknown ? state.since < 1536 : input.held_notes != 0;  // without activity: 1.5 s a note
+                              : unknown ? state.since < 1536 : input.heldNotes().valueOr(opxy::draw::notes_unavailable) != 0;  // without activity: 1.5 s a note
 
     // Run the sand: one look per 5.8 ms. The bowed mode swells toward the
     // bow's level while held (as fast as it is bowed) and rings down after;
@@ -254,7 +254,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     const i32 calm = t.jitter;
     const i32 target = held ? bow_level(bow) : 0;
     const i32 rise = ((mat.rise >> 16) * 4) * (bow >> 3) >> 12;  // Q15 a look: four blocks' worth, by Bow
-    if (input.reduced_motion) {
+    if (input.reducedMotion()) {
         // The end state at once: a held note's settled figure, the bow at rest.
         state.swing = target;
         state.ring = 0;
@@ -298,17 +298,17 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
 
     // The plate: its edge, its thickness and marks by material, its finish
     // by Settle, its trembling edge by Shake, and the clamp.
-    part(frame, plate_top, r, top_grey, stroke);
+    part(frame, plate_top, r, top_grey, opxy::draw::Paint::stroke);
     for (u32 m = 0; m < materials; ++m) {
-        if (m == plate_index) part(frame, thickness_first + m, r, edge_grey[m], stroke);
+        if (m == plate_index) part(frame, thickness_first + m, r, edge_grey[m], opxy::draw::Paint::stroke);
         else hide(frame, thickness_first + m);
     }
     for (u32 k = 0; k < 2; ++k) {
-        if (plate_index == 1) part(frame, glass_first + k, r, 0, keep);
+        if (plate_index == 1) part(frame, glass_first + k, r, 0, opxy::draw::Paint::keep);
         else hide(frame, glass_first + k);
     }
     for (u32 k = 0; k < 4; ++k) {
-        if (plate_index == 2) part(frame, wood_first + k, r, 0, keep);
+        if (plate_index == 2) part(frame, wood_first + k, r, 0, opxy::draw::Paint::keep);
         else hide(frame, wood_first + k);
     }
     // A polished plate (Settle below 35) shows its sheen, a sticky one (above 65)
@@ -316,11 +316,11 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     const i32 polish = clamp(11468 - settle, 0, 11468), tooth = clamp(settle - 21299, 0, 11468);
     const u32 sheen = static_cast<u32>(polish * 11 / 11468), matte = static_cast<u32>(tooth * 9 / 11468);
     for (u32 k = 0; k < 2; ++k) {
-        if (sheen >= 3) part(frame, sheen_first + k, r, sheen, fill_and_stroke);
+        if (sheen >= 3) part(frame, sheen_first + k, r, sheen, opxy::draw::Paint::fill_and_stroke);
         else hide(frame, sheen_first + k);
     }
     for (u32 k = 0; k < 2; ++k) {
-        if (matte >= 3) part(frame, matte_first + k, r, matte, fill_and_stroke);
+        if (matte >= 3) part(frame, matte_first + k, r, matte, opxy::draw::Paint::fill_and_stroke);
         else hide(frame, matte_first + k);
     }
     // Shake: the whole plate drawn twice more, plainly aside, as an engraver
@@ -331,10 +331,10 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             hide(frame, tremor_first + k);
             continue;
         }
-        place(frame, tremor_first + k, pivot_x + (k ? -tremble : tremble), pivot_y + (k ? tremble : -tremble) / 2, unit, 8, stroke);
+        place(frame, tremor_first + k, pivot_x + (k ? -tremble : tremble), pivot_y + (k ? tremble : -tremble) / 2, unit, 8, opxy::draw::Paint::stroke);
         turn(frame, tremor_first + k, r);
     }
-    for (u32 k = 0; k < 3; ++k) part(frame, clamp_first + k, r, 0, keep);
+    for (u32 k = 0; k < 3; ++k) part(frame, clamp_first + k, r, 0, opxy::draw::Paint::keep);
 
     // The figure's nodal lines, on the plate's top: on a bare plate only scribed.
     for (u32 p = 0; p < kPaths; ++p) {
@@ -348,7 +348,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             }
         }
         if (p < kOutlinesUsed[figure]) {
-            place(frame, p, pivot_x, pivot_y, path_scale, count ? line_grey : bare_grey, stroke);
+            place(frame, p, pivot_x, pivot_y, path_scale, count ? line_grey : bare_grey, opxy::draw::Paint::stroke);
             turn(frame, p, r);
         } else {
             hide(frame, p);
@@ -368,7 +368,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     const i32 along = lifted - clamp(engaged + (state.stroke >> 10), 0, room);
     for (u32 k = 0; k < bow_parts; ++k) {
         place(frame, bow_first + k, contact.x + along * axis_x, contact.y + along * axis_y, unit,
-              bow_grey[k][held ? 1 : 0], k == 1 ? stroke : fill_and_stroke);
+              bow_grey[k][held ? 1 : 0], k == 1 ? opxy::draw::Paint::stroke : opxy::draw::Paint::fill_and_stroke);
         turn(frame, bow_first + k, r);
     }
 
@@ -382,7 +382,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             hide(frame, mallet_first + k);
             continue;
         }
-        place(frame, mallet_first + k, spot.x + (away >> 10) * mallet_cos, spot.y + (away >> 10) * mallet_sin, unit, 0, keep);
+        place(frame, mallet_first + k, spot.x + (away >> 10) * mallet_cos, spot.y + (away >> 10) * mallet_sin, unit, 0, opxy::draw::Paint::keep);
     }
 
     // The grains: as large as Grain (from fine dust to stones), bright while
@@ -414,7 +414,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             const u32 grey = g.air ? aloft_grey : moving ? moving_grey : rest_grey;
             const i32 rise = clamp(g.air * kRise, 0, kRiseMost) * unit;
             const i32 y = at.y - rise < kBelowHeader ? kBelowHeader : at.y - rise;  // a tipped plate's grains stay clear of the header
-            place(frame, node, at.x, y, g.air ? clamp(size * 5 / 4, 0, 2 * unit) : size, grey, fill_and_stroke);
+            place(frame, node, at.x, y, g.air ? clamp(size * 5 / 4, 0, 2 * unit) : size, grey, opxy::draw::Paint::fill_and_stroke);
         }
         if (!turn_now) continue;  // the drift follows on the settled grains' turn
         if (moving || magnitude(shape(modes[0], g.u, g.v)) >= kOnLine) {
@@ -424,7 +424,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         const Turn line = contour(modes[0], g.u, g.v);
         const Turn lying = {clamp((line.cos * r.cos - line.sin * r.sin) >> 10, -unit, unit),
                             clamp((line.cos * r.sin + line.sin * r.cos) >> 10, -unit, unit)};
-        place(frame, drift, at.x, at.y, drift_size, drift_grey, fill_and_stroke);
+        place(frame, drift, at.x, at.y, drift_size, drift_grey, opxy::draw::Paint::fill_and_stroke);
         turn(frame, drift, lying);
     }
     state.started = 1;

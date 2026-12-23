@@ -136,14 +136,14 @@ Run play(const double* c, const AmpShape& e, int hold, int after, bool again) {
     std::memset(&frame, 0, sizeof frame);
     mach::display_reset(state);
     Run r = {14695981039346656037ull, 0, 0, 0, -1, 0, 0, 0, -1};
-    for (int t = 0; t < 6; ++t) mach::display(state, input, frame);
+    for (int t = 0; t < 6; ++t) mach::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     static int count[4096];
     const int frames = hold + after;
     for (int t = 0; t < frames; ++t) {
         if (t == 0 || (again && t == hold + 30)) { ++input.note_serial; input.held_notes = 1; }
         if (t == hold || (again && t == hold + 60)) { ++input.note_off_serial; input.held_notes = 0; }
         last = frame;
-        mach::display(state, input, frame);
+        mach::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         if (!valid(frame)) { std::printf("FAIL frame %d: not valid\n", t); ++failures; }
         if (e.known) outlines(t);
         r.hash = fnv(r.hash, &frame, sizeof frame);

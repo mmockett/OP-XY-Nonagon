@@ -169,7 +169,7 @@ static bool captions_fit() {
     auto draw = [&](const double* v) {
         for (unsigned i = 0; i < 8; ++i) input.slots[i] = q31(v[i]);
         for (unsigned i = 0; i < 4; ++i) input.parameters[i] = input.slots[i];
-        mach::display(state, input, frame);
+        mach::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         captions(frame);
     };
     double v[8];
@@ -327,7 +327,7 @@ static Churn run(const char* scenario, double fps, const std::vector<double>& sn
         input.elapsed = n ? tick : 0;
         for (unsigned i = 0; i < 8; ++i) input.slots[i] = q31(controls[i]);
         for (unsigned i = 0; i < 4; ++i) input.parameters[i] = input.slots[i];
-        mach::display(state, input, frame);
+        mach::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         if (!opxy::draw::valid(frame)) { std::printf("FAIL invalid frame in %s at %.3f s\n", scenario, t); return Churn{0, 0, 0, false}; }
         outlines(frame, scenario, t);
         sparks(frame);

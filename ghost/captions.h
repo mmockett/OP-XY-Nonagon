@@ -2,8 +2,8 @@
 // The header's captions, in real units, for display.cpp. Each fits its
 // column on the device: values 53 px or less at 20 px, titles 56 at 10
 // (tests/sound.cpp measures every one).
-#include <opxy/page_header.hpp>
-#include <opxy/sample_overview.hpp>
+#include <opxy/ui/PageHeader.hpp>
+#include <opxy/sampling/SampleOverview.hpp>
 #include "ghost.h"
 
 namespace ghost {
@@ -11,7 +11,6 @@ namespace captions {
 using namespace opxy::draw;
 
 const char* const vowel_names[vowel_count] = {"air", "oo", "oh", "ah", "eh", "ee"};   // air: breath alone
-const char* const titles[8] = {"ring", "voice", "split", "trade", "beat", "orbit", "near", "bed"};
 
 inline char* put(char* out, u32 value) {
     char digits[10];
@@ -43,33 +42,33 @@ inline void percent(char (&value)[header_capacity], u32 level16) {
     append(value, "%");
 }
 
-inline void fill(const Input& input, bool has_sample, char (&values)[8][header_capacity]) {
-    const u32 ring = ring_ms(level(input.slots[kRing]));
+inline void fill(const opxy::SampleScreenInput& input, bool has_sample, char (&values)[8][header_capacity]) {
+    const u32 ring = ring_ms(level(input.normalized(params::Id::Ring).toQ31()));
     // ring in seconds throughout: "150ms" runs into the next column on the
     // device, "0.15s" fits.
     if (ring < 995) decimal(values[kRing], (ring + 5) / 10, 2);
     else decimal(values[kRing], (ring + 50) / 100, 1);
     append(values[kRing], "s");
-    const u32 position = vowel_position(level(input.slots[kVoice]));
+    const u32 position = vowel_position(level(input.normalized(params::Id::Voice).toQ31()));
     copy(values[kVoice], header_capacity, vowel_names[(position + 32768) >> 16]);
-    percent(values[kSplit], level(input.slots[kSplit]));
+    percent(values[kSplit], level(input.normalized(params::Id::Split).toQ31()));
     // trade: seconds for the halves to swap and swap back.
-    const u32 trade = trade_mhz(level(input.slots[kTrade]));
+    const u32 trade = trade_mhz(level(input.normalized(params::Id::Trade).toQ31()));
     if (!trade) copy(values[kTrade], header_capacity, "still");
     else if (trade >= 100) { decimal(values[kTrade], (10000 + trade / 2) / trade, 1); append(values[kTrade], "s"); }
     else { put(values[kTrade], (1000 + trade / 2) / trade); append(values[kTrade], "s"); }
-    const u32 beat = beat_mhz(level(input.slots[kBeat]));
+    const u32 beat = beat_mhz(level(input.normalized(params::Id::Beat).toQ31()));
     if (!beat) copy(values[kBeat], header_capacity, "0Hz");
     else { decimal(values[kBeat], (beat + 50) / 100, 1); append(values[kBeat], "Hz"); }
-    const u32 orbit = level(input.slots[kOrbit]), circle = orbit_mhz(orbit);
+    const u32 orbit = level(input.normalized(params::Id::Orbit).toQ31()), circle = orbit_mhz(orbit);
     if (!orbit) copy(values[kOrbit], header_capacity, "front");
     else if (!circle) percent(values[kOrbit], orbit_spread(orbit));
     else { decimal(values[kOrbit], (10000 + circle / 2) / circle, 1); append(values[kOrbit], "s"); }   // seconds a circle
-    const u32 cm = near_cm(level(input.slots[kNear]));
+    const u32 cm = near_cm(level(input.normalized(params::Id::Near).toQ31()));
     if (cm >= 100) { decimal(values[kNear], (cm + 5) / 10, 1); append(values[kNear], "m"); }
     else { put(values[kNear], cm); append(values[kNear], "cm"); }
     // bed: the sample's share, or without one the whisper's.
-    percent(values[kBed], bed_share(level(input.slots[kBed]), has_sample));
+    percent(values[kBed], bed_share(level(input.normalized(params::Id::Bed).toQ31()), has_sample));
 }
 
 // Shift (resources.stockShift): encoders 1, 2 and 4 turn the stock sampler's
@@ -100,12 +99,12 @@ inline void seconds(char (&value)[header_capacity], u32 frames, u32 rate) {
 // the stock header does: the start and end at their times in the sample, the
 // window at its length, and the gain in stock's steps (with no gain known,
 // its cell is blank). titles and values are indexed by slot.
-inline void shift_row(const Input& input, const opxy::u8 (&pages)[2][4], const SampleOverview& o, const char* (&titles)[8],
+inline void shift_row(const opxy::SampleScreenInput& input, const opxy::u8 (&pages)[2][4], const SampleOverview& o, const char* (&titles)[8],
                       char (&values)[8][header_capacity]) {
-    if (!input.shift) return;
+    if (!input.isShiftHeld()) return;
     u32 page = 0;   // as page_header finds it
     for (u32 col = 0; col < 4; ++col)
-        if (pages[1][col] != pages[0][col] && input.shown[col] == pages[1][col]) page = 1;
+        if (pages[1][col] != pages[0][col] && input.shown(col) == pages[1][col]) page = 1;
     const bool known = o.assigned && o.loaded && o.frames && o.rate;
     const u32 end = o.end && o.end <= o.frames ? o.end : o.frames, begin = o.begin < end ? o.begin : 0;
     const u32 marks[4] = {begin, end - begin, 0, end};

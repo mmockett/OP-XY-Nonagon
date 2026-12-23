@@ -1,5 +1,5 @@
 #pragma once
-#include <opxy/q31.hpp>
+#include <opxy/math/Q31.hpp>
 #include "tables.h"
 
 // Cocoa's physics, shared by the engine and the screen, so the screen draws

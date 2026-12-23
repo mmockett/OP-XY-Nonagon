@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "mach",
   "name": "Mach",
   "parameters": [
@@ -15,7 +15,10 @@
           3
         ]
       },
-      "display": "ratio"
+      "slot": 0,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     },
     {
       "id": "pass",
@@ -26,7 +29,10 @@
         "minimum": 3,
         "maximum": 300
       },
-      "display": "ratio"
+      "slot": 1,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     },
     {
       "id": "source",
@@ -35,14 +41,31 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "Organ",
-          "Pad",
-          "Voice",
-          "Bell",
-          "Siren"
+          {
+            "id": "organ",
+            "label": "Organ"
+          },
+          {
+            "id": "pad",
+            "label": "Pad"
+          },
+          {
+            "id": "voice",
+            "label": "Voice"
+          },
+          {
+            "id": "bell",
+            "label": "Bell"
+          },
+          {
+            "id": "siren",
+            "label": "Siren"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 2,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "dur",
@@ -53,7 +76,9 @@
         "minimum": 500,
         "maximum": 8000
       },
-      "display": "duration"
+      "slot": 3,
+      "unit": "ms",
+      "caption": "valueWithUnit"
     },
     {
       "id": "boom",
@@ -65,7 +90,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 4,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "air",
@@ -77,7 +104,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 5,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "tune",
@@ -89,7 +118,10 @@
         "minimum": -1,
         "maximum": 1
       },
-      "display": "bipolar"
+      "slot": 6,
+      "unit": "percent",
+      "caption": "valueWithUnit",
+      "sign": "always"
     },
     {
       "id": "echo",
@@ -101,7 +133,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 7,
+      "unit": "none",
+      "caption": "stock00to99"
     }
   ],
   "presets": {
@@ -202,5 +236,56 @@
       "palette": 16
     }
   },
-  "press": "page"
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "mach",
+        false,
+        []
+      ],
+      [
+        "pass",
+        false,
+        []
+      ],
+      [
+        "source",
+        false,
+        [
+          "organ",
+          "pad",
+          "voice",
+          "bell",
+          "siren"
+        ]
+      ],
+      [
+        "dur",
+        false,
+        []
+      ],
+      [
+        "boom",
+        false,
+        []
+      ],
+      [
+        "air",
+        false,
+        []
+      ],
+      [
+        "tune",
+        false,
+        []
+      ],
+      [
+        "echo",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
 }

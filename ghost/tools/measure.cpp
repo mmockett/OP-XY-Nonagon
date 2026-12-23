@@ -2,7 +2,7 @@
 // spectral centroid, harmonic-to-noise, interaural coherence and phase by
 // band, the mono fold-down) and an eight-note chord's peak. With no sample,
 // or with --sample the recorded voice tests/analysis.h makes.
-//   clang++ -std=c++11 -O2 -I<sdk>/sdk/include tools/measure.cpp -o measure && ./measure [--sample]
+//   clang++ -std=c++17 -O2 -DOPXY_SDK_V2 -I.opxy/generated -I<sdk>/sdk/include tools/measure.cpp -o measure && ./measure [--sample]
 #include "../tests/analysis.h"
 #include <cstdio>
 #include <cstring>

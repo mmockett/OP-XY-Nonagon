@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "sand",
   "name": "Sand",
   "press": "page",
@@ -11,21 +11,59 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "1:2+",
-          "1:3+",
-          "2:3+",
-          "1:4+",
-          "2:4-",
-          "3:4+",
-          "2:5+",
-          "2:5-",
-          "3:5+",
-          "1:6-",
-          "3:6+",
-          "4:6-"
+          {
+            "id": "choice0",
+            "label": "1:2+"
+          },
+          {
+            "id": "choice1",
+            "label": "1:3+"
+          },
+          {
+            "id": "choice2",
+            "label": "2:3+"
+          },
+          {
+            "id": "choice3",
+            "label": "1:4+"
+          },
+          {
+            "id": "choice4",
+            "label": "2:4-"
+          },
+          {
+            "id": "choice5",
+            "label": "3:4+"
+          },
+          {
+            "id": "choice6",
+            "label": "2:5+"
+          },
+          {
+            "id": "choice7",
+            "label": "2:5-"
+          },
+          {
+            "id": "choice8",
+            "label": "3:5+"
+          },
+          {
+            "id": "choice9",
+            "label": "1:6-"
+          },
+          {
+            "id": "choice10",
+            "label": "3:6+"
+          },
+          {
+            "id": "choice11",
+            "label": "4:6-"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 0,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "bow",
@@ -36,7 +74,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 1,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "sand",
@@ -47,7 +87,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 2,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "grain",
@@ -58,7 +100,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 3,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "plate",
@@ -68,12 +112,23 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "metal",
-          "glass",
-          "wood"
+          {
+            "id": "metal",
+            "label": "metal"
+          },
+          {
+            "id": "glass",
+            "label": "glass"
+          },
+          {
+            "id": "wood",
+            "label": "wood"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 4,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "settle",
@@ -85,7 +140,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 5,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "tilt",
@@ -97,7 +154,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 6,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "shake",
@@ -109,7 +168,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 7,
+      "unit": "none",
+      "caption": "stock00to99"
     }
   ],
   "presets": {
@@ -209,5 +270,67 @@
       "texts": 16,
       "palette": 16
     }
+  },
+  "savedOrder": {
+    "parameters": [
+      [
+        "figure",
+        false,
+        [
+          "choice0",
+          "choice1",
+          "choice2",
+          "choice3",
+          "choice4",
+          "choice5",
+          "choice6",
+          "choice7",
+          "choice8",
+          "choice9",
+          "choice10",
+          "choice11"
+        ]
+      ],
+      [
+        "bow",
+        false,
+        []
+      ],
+      [
+        "sand",
+        false,
+        []
+      ],
+      [
+        "grain",
+        false,
+        []
+      ],
+      [
+        "plate",
+        false,
+        [
+          "metal",
+          "glass",
+          "wood"
+        ]
+      ],
+      [
+        "settle",
+        false,
+        []
+      ],
+      [
+        "tilt",
+        false,
+        []
+      ],
+      [
+        "shake",
+        false,
+        []
+      ]
+    ],
+    "shift": []
   }
 }

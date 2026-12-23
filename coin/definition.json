@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "coin",
   "name": "Coin",
   "press": "page",
@@ -13,7 +13,9 @@
         "minimum": 200,
         "maximum": 36857
       },
-      "display": "duration"
+      "slot": 0,
+      "unit": "ms",
+      "caption": "valueWithUnit"
     },
     {
       "id": "size",
@@ -22,14 +24,31 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "1:2",
-          "1:4",
-          "1:8",
-          "1:16",
-          "1:32"
+          {
+            "id": "choice0",
+            "label": "1:2"
+          },
+          {
+            "id": "choice1",
+            "label": "1:4"
+          },
+          {
+            "id": "choice2",
+            "label": "1:8"
+          },
+          {
+            "id": "choice3",
+            "label": "1:16"
+          },
+          {
+            "id": "choice4",
+            "label": "1:32"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 1,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "disk",
@@ -38,13 +57,27 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "steel",
-          "brass",
-          "glass",
-          "wood"
+          {
+            "id": "steel",
+            "label": "steel"
+          },
+          {
+            "id": "brass",
+            "label": "brass"
+          },
+          {
+            "id": "glass",
+            "label": "glass"
+          },
+          {
+            "id": "wood",
+            "label": "wood"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 2,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "base",
@@ -53,12 +86,23 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "glass",
-          "wood",
-          "stone"
+          {
+            "id": "glass",
+            "label": "glass"
+          },
+          {
+            "id": "wood",
+            "label": "wood"
+          },
+          {
+            "id": "stone",
+            "label": "stone"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 3,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "wobble",
@@ -70,7 +114,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 4,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "air",
@@ -82,7 +128,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 5,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "ring",
@@ -94,7 +142,9 @@
         "minimum": 120,
         "maximum": 4000
       },
-      "display": "duration"
+      "slot": 6,
+      "unit": "ms",
+      "caption": "valueWithUnit"
     },
     {
       "id": "many",
@@ -104,13 +154,27 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "1",
-          "2",
-          "3",
-          "4"
+          {
+            "id": "choice0",
+            "label": "1"
+          },
+          {
+            "id": "choice1",
+            "label": "2"
+          },
+          {
+            "id": "choice2",
+            "label": "3"
+          },
+          {
+            "id": "choice3",
+            "label": "4"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 7,
+      "unit": "none",
+      "caption": "enumLabel"
     }
   ],
   "presets": {
@@ -210,5 +274,70 @@
       "texts": 16,
       "palette": 16
     }
+  },
+  "savedOrder": {
+    "parameters": [
+      [
+        "spin",
+        false,
+        []
+      ],
+      [
+        "size",
+        false,
+        [
+          "choice0",
+          "choice1",
+          "choice2",
+          "choice3",
+          "choice4"
+        ]
+      ],
+      [
+        "disk",
+        false,
+        [
+          "steel",
+          "brass",
+          "glass",
+          "wood"
+        ]
+      ],
+      [
+        "base",
+        false,
+        [
+          "glass",
+          "wood",
+          "stone"
+        ]
+      ],
+      [
+        "wobble",
+        false,
+        []
+      ],
+      [
+        "air",
+        false,
+        []
+      ],
+      [
+        "ring",
+        false,
+        []
+      ],
+      [
+        "many",
+        false,
+        [
+          "choice0",
+          "choice1",
+          "choice2",
+          "choice3"
+        ]
+      ]
+    ],
+    "shift": []
   }
 }

@@ -12,13 +12,13 @@
 // notes and time through recur.h, not read from the audio.
 #include "display.h"
 #include "recur.h"
-#include <opxy/sample_overview.hpp>
+#include <opxy/sampling/SampleOverview.hpp>
 
 namespace recur {
 namespace {
 using namespace opxy::draw;
 
-// The track's amp envelope as the screen follows it (SDK 1.10, input.amp),
+// The track's amp envelope as the screen follows it (SDK 1.10, input.ampEnvelope().valueOr({-1, -1, -1, -1})),
 // so the note's motion lasts as long as its sound. The times and shapes are
 // stock OS 1.2.1's, from amp_curve.h (a byte-identical copy of the helper the
 // other suites use): a larger attack or decay is a longer stage, but a larger
@@ -123,11 +123,11 @@ void slot_centre(u32 bits, u32 slot, i32& x, i32& y) {
 }
 
 bool shown(const Frame& frame, u32 node) { return frame.nodes[node].x != hidden_x * unit || frame.nodes[node].y != hidden_y * unit; }
-bool changed(const Frame& frame, u32 node, i32 x, i32 y, u32 shade, i32 scale = unit, Turn t = Turn{unit, 0}, Paint paint = stroke) {
+bool changed(const Frame& frame, u32 node, i32 x, i32 y, u32 shade, i32 scale = unit, Turn t = Turn{unit, 0}, Paint paint = opxy::draw::Paint::stroke) {
     const Node& n = frame.nodes[node];
     return n.x != x || n.y != y || n.shade != shade || n.paint != paint || n.scale != scale || n.cos != t.cos || n.sin != t.sin;
 }
-void put(Frame& frame, u32 node, i32 x, i32 y, u32 shade, i32 scale = unit, Turn t = Turn{unit, 0}, Paint paint = stroke) {
+void put(Frame& frame, u32 node, i32 x, i32 y, u32 shade, i32 scale = unit, Turn t = Turn{unit, 0}, Paint paint = opxy::draw::Paint::stroke) {
     place(frame, node, x, y, scale, shade, paint);
     turn(frame, node, t);
 }
@@ -164,14 +164,14 @@ void gain_caption(char* out, i32 gain) {
 // stock header does: the sampler's start and end at their times in the
 // sample, the window at its length, and the gain (with no gain known, its
 // cell is blank).
-void place_header(DisplayState& state, const Input& input, Frame& frame, const Sample& sample, u32 k, u32 ahead16,
+void place_header(DisplayState& state, const opxy::SampleScreenInput& input, Frame& frame, const Sample& sample, u32 k, u32 ahead16,
                   u32 period, u32 moving_share) {
     const char* own[8] = {"fit", "grid", "slice", "map", "step", "rate", "depth", "chrd"};
     char values[8][header_capacity] = {};
-    header_amount(values[kFit], header_capacity, input.slots[kFit]);
-    copy(values[kGrid], header_capacity, grid_names[choice(input.slots[kGrid], grid_count)]);
-    copy(values[kSlice], header_capacity, slice_names[choice(input.slots[kSlice], slice_count)]);
-    copy(values[kMap], header_capacity, map_names[choice(input.slots[kMap], map_count)]);
+    header_amount(values[kFit], header_capacity, input.slots()[kFit]);
+    copy(values[kGrid], header_capacity, grid_names[choice(input.slots()[kGrid], grid_count)]);
+    copy(values[kSlice], header_capacity, slice_names[choice(input.slots()[kSlice], slice_count)]);
+    copy(values[kMap], header_capacity, map_names[choice(input.slots()[kMap], map_count)]);
     // The iteration of the period, and a tenth for a part of the next:
     // 2/3, 1.5/3, 11/96; past 5 characters, the iteration alone.
     const u32 nearest = k * 10 + ((ahead16 * 10 + 32768) >> 16), whole = nearest / 10 % period, tenths = nearest % 10;
@@ -179,17 +179,17 @@ void place_header(DisplayState& state, const Input& input, Frame& frame, const S
     if (tenths) { *at++ = '.'; at = put(at, tenths); }
     if (at - values[kStep] + 1 + (period < 10 ? 1 : period < 100 ? 2 : 3) <= 5) { *at++ = '/'; at = put(at, period); }
     *at = 0;
-    copy(values[kRate], header_capacity, rate_names[choice(input.slots[kRate], rate_count)]);
+    copy(values[kRate], header_capacity, rate_names[choice(input.slots()[kRate], rate_count)]);
     if (moving_share <= 100) { at = put(values[kDepth], moving_share); *at = 0; }
-    else header_amount(values[kDepth], header_capacity, input.slots[kDepth]);
+    else header_amount(values[kDepth], header_capacity, input.slots()[kDepth]);
     at = values[kDepth];
     while (*at) ++at;
     *at++ = '%'; *at = 0;
-    copy(values[kChrd], header_capacity, chord_names[choice(input.slots[kChrd], chord_count)]);
-    if (input.shift) {
+    copy(values[kChrd], header_capacity, chord_names[choice(input.slots()[kChrd], chord_count)]);
+    if (input.isShiftHeld()) {
         u32 page = 0;   // as page_header finds it
         for (u32 col = 0; col < 4; ++col)
-            if (page_header_slots[1][col] != page_header_slots[0][col] && input.shown[col] == page_header_slots[1][col]) page = 1;
+            if (page_header_slots[1][col] != page_header_slots[0][col] && input.shown(col) == page_header_slots[1][col]) page = 1;
         const u32 marks[4] = {sample.begin, sample.span, 0, sample.begin + sample.span};
         for (u32 col = 0; col < 4; ++col) {
             const u32 slot = page_header_slots[page][col];
@@ -439,7 +439,7 @@ void shape_reading(Frame& frame, i32 width) {
 // or less, cropped), exactly the slice at fit 100, geometrically between, as
 // the engine reads it at middle C. The display has no tempo: 120 BPM, as the
 // pendulum ticks. In hiss, the square of single samples from the trim's start.
-void place_reading(Frame& frame, const Sample& sample, const Input& input, u32 bits, bool hiss, u32 hiss_bits, u32 source, u32 bright) {
+void place_reading(Frame& frame, const Sample& sample, const opxy::SampleScreenInput& input, u32 bits, bool hiss, u32 hiss_bits, u32 source, u32 bright) {
     u32 from, length;
     if (hiss) {
         from = sample.begin;
@@ -447,9 +447,9 @@ void place_reading(Frame& frame, const Sample& sample, const Input& input, u32 b
     } else {
         const u32 shift = 2 * bits, slice = sample.span >> shift ? sample.span >> shift : 1;
         // A slot's frames at the sample's own rate: a 64th is 1/32 s at 120 BPM.
-        const u32 own = slice64[choice(input.slots[kSlice], slice_count)] * (sample.rate / 32);
+        const u32 own = slice64[choice(input.slots()[kSlice], slice_count)] * (sample.rate / 32);
         const i32 l0 = log2_q16(scaled(own, 32768, slice) * 2);   // the slot over the slice, Q16
-        const u32 fit = level(input.slots[kFit]);
+        const u32 fit = level(input.slots()[kFit]);
         const u32 heard = exp2_q16(((l0 >> 4) * i32((65535 - fit) >> 4)) >> 8);   // over the slice, Q16
         from = cut(sample, bits, source);
         length = heard >= (64u << 16) ? slice * 64 : slice * (heard >> 16) + scaled(slice, (heard & 0xffff) >> 1, 32768);
@@ -459,17 +459,17 @@ void place_reading(Frame& frame, const Sample& sample, const Input& input, u32 b
     if (from + length > sample.frames) width = tape_x(sample, sample.frames) - x0;
     width = width < 3 * unit ? 3 * unit : width > 120 * unit ? 120 * unit : width;
     shape_reading(frame, width);
-    place(frame, reading, x0 + width / 2, rule_y * unit, unit, bright, stroke);
+    place(frame, reading, x0 + width / 2, rule_y * unit, unit, bright, opxy::draw::Paint::stroke);
 }
 
 // The pendulum, the lever and the comb.
-void place_works(DisplayState& state, const Input& input, Frame& frame, bool held, u32 ms, bool snap) {
+void place_works(DisplayState& state, const opxy::SampleScreenInput& input, Frame& frame, bool held, u32 ms, bool snap) {
     // The pendulum: its weight up the rod by slice; while a note sounds it
     // swings a side each slice, less for slices too quick to follow, and as
     // wide as the amp envelope's level.
-    const u32 slice = choice(input.slots[kSlice], slice_count);
+    const u32 slice = choice(input.slots()[kSlice], slice_count);
     i32 aim = 0;
-    if (held && !input.reduced_motion) {
+    if (held && !input.reducedMotion()) {
         const u32 us = slice64[slice] ? slice64[slice] * us_a_64th : 6000;
         const i32 amplitude = (i32((us >= 125000 ? 140 : 140 * us / 125000) * (state.swell.level >> 6)) >> 10);
         const u32 t = (state.held_ms % 600000) * 1000 % (2 * us);
@@ -477,21 +477,21 @@ void place_works(DisplayState& state, const Input& input, Frame& frame, bool hel
     }
     state.swing = snap ? aim : aim + ((state.swing - aim) * remaining(ms) >> 10);
     const Turn swing = rotation(state.swing);
-    place(frame, rod_node, pendulum_x * unit, pendulum_y * unit, unit, 12, stroke);
+    place(frame, rod_node, pendulum_x * unit, pendulum_y * unit, unit, 12, opxy::draw::Paint::stroke);
     turn(frame, rod_node, swing);
     const i32 height = weight_heights[slice];
-    place(frame, weight_node, pendulum_x * unit + height * swing.sin, pendulum_y * unit - height * swing.cos, unit, 15, stroke);
+    place(frame, weight_node, pendulum_x * unit + height * swing.sin, pendulum_y * unit - height * swing.cos, unit, 15, opxy::draw::Paint::stroke);
     turn(frame, weight_node, swing);
-    const u32 rate = choice(input.slots[kRate], rate_count);
-    place(frame, lever_node, lever_x * unit, lever_y * unit, unit, 14, stroke);
+    const u32 rate = choice(input.slots()[kRate], rate_count);
+    place(frame, lever_node, lever_x * unit, lever_y * unit, unit, 14, opxy::draw::Paint::stroke);
     turn(frame, lever_node, rotation(-600 + i32(rate) * 1200 / 7));
     // The comb: the teeth of chrd's readers lit, the rest dark.
-    const u32 chord = choice(input.slots[kChrd], chord_count);
+    const u32 chord = choice(input.slots()[kChrd], chord_count);
     for (u32 t = 0; t < teeth; ++t) {
         bool lit = false;
         for (u32 i = 0; i < chord_readers[chord]; ++i) lit = lit || chord_notes[chord][i] == tooth_notes[t];
         place(frame, teeth_first + t, (comb_x + i32(t) * comb_pitch) * unit, comb_y * unit, lit ? plucked : unit,
-              lit ? tooth_lit : tooth_dark, lit ? fill_and_stroke : stroke);
+              lit ? tooth_lit : tooth_dark, lit ? opxy::draw::Paint::fill_and_stroke : opxy::draw::Paint::stroke);
     }
 }
 
@@ -513,31 +513,31 @@ inline void display_reset(DisplayState& state) {
     state.swell = Swell{0, 0, 0};
 }
 
-inline void display(DisplayState& state, const Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SampleScreenInput& input, Frame& frame) {
     const SampleOverview& overview = *opxy_sample_overview();
     const Sample sample = read_sample(overview);
-    const u32 map = choice(input.slots[kMap], map_count), bits = tile_bits(input.slots[kGrid]);
-    const u32 slice = choice(input.slots[kSlice], slice_count);
+    const u32 map = choice(input.slots()[kMap], map_count), bits = tile_bits(input.slots()[kGrid]);
+    const u32 slice = choice(input.slots()[kSlice], slice_count);
     const bool hiss = slice == 0;
     u32 hiss_bits = fitting_bits(bits + fine_extra, sample.shown ? sample.span : 1u << 20);
     if (!hiss_bits) hiss_bits = smallest_fine_bits;
     const u32 period = recur::period(map, hiss ? hiss_bits : bits);
 
     // A track change starts afresh; a note starts at step, and rate moves it on.
-    bool snap = state.fresh != 0 || input.reduced_motion;
-    if (state.track != input.track) { state.track = input.track; snap = true; }
+    bool snap = state.fresh != 0 || input.reducedMotion();
+    if (state.track != input.track().firmwareIndex()) { state.track = input.track().firmwareIndex(); snap = true; }
     const NoteEvents events = state.notes.update(input);
-    const bool held = input.held_notes != 0 && input.held_notes <= 128;
-    const u32 ms = u32(clamp(input.elapsed, 0, 102)) * 1000 >> 10;
+    const bool held = input.heldNotes().valueOr(opxy::draw::notes_unavailable) != 0 && input.heldNotes().valueOr(opxy::draw::notes_unavailable) <= 128;
+    const u32 ms = u32(clamp(input.elapsed(), 0, 102)) * 1000 >> 10;
     if (events.hold_started) state.held_ms = 0;
     // The amp envelope: the scramble, the tape and the pendulum play on while
     // the note sounds, held or in its release, and dim and narrow with it.
-    follow(state.swell, input.amp, held, events.hold_started, input.reduced_motion != 0, u32(clamp(input.elapsed, 0, 256)) * 15625u >> 4);
+    follow(state.swell, input.ampEnvelope().valueOr({-1, -1, -1, -1}), held, events.hold_started, input.reducedMotion() != 0, u32(clamp(input.elapsed(), 0, 256)) * 15625u >> 4);
     const bool sounding = held || state.swell.level;
     const u32 bright = sounding ? 6 + 3 * ((state.swell.level * 3 + 32768) >> 16) : moving_shade;   // 6, 9, 12, 15
-    if (sounding && !input.reduced_motion) state.held_ms += ms;
+    if (sounding && !input.reducedMotion()) state.held_ms += ms;
     else state.held_ms = 0;
-    const u32 rate = rate64[choice(input.slots[kRate], rate_count)];
+    const u32 rate = rate64[choice(input.slots()[kRate], rate_count)];
     u32 moved = 0;
     if (rate && state.held_ms) {
         // Iterations change on slice boundaries (in hiss, as time goes).
@@ -545,18 +545,18 @@ inline void display(DisplayState& state, const Input& input, Frame& frame) {
         if (!hiss) sixty_fourths = sixty_fourths / slice64[slice] * slice64[slice];
         moved = sixty_fourths / rate;
     }
-    const u32 position = step_position(input.slots[kStep], period) >> 4;   // Q16 iterations
-    const u32 start = hiss ? step_position(input.slots[kStep], period) >> iteration_bits : position >> 16;
+    const u32 position = step_position(input.slots()[kStep], period) >> 4;   // Q16 iterations
+    const u32 start = hiss ? step_position(input.slots()[kStep], period) >> iteration_bits : position >> 16;
     const u32 ahead16 = hiss ? 0 : position & 0xffff;
     const u32 k = (start + moved) % period;
 
     Orbits orbits = {{~0u, ~0u}, {0, 0}, 0};
-    if (!hiss) rank_orbits(map, bits, depth16(input.slots[kDepth]), ahead16, orbits);
+    if (!hiss) rank_orbits(map, bits, depth16(input.slots()[kDepth]), ahead16, orbits);
     const u32 cells = 1u << (2 * bits);
     place_header(state, input, frame, sample, k, ahead16, period, hiss ? ~0u : (orbits.moving_cells * 100 + cells / 2) / cells);
     // With no sample, a cover over everything but the header says how to load one.
     if (!overview.assigned) {
-        place(frame, cover_stage, 0, 0, unit, 0, fill_and_stroke);
+        place(frame, cover_stage, 0, 0, unit, 0, opxy::draw::Paint::fill_and_stroke);
         hide(frame, cover_hint);
         for (u32 n = 0; n < cover_stage; ++n)
             if (n < header_first || n >= header_first + 8) hide(frame, n);
@@ -568,9 +568,9 @@ inline void display(DisplayState& state, const Input& input, Frame& frame) {
         return;
     }
     hide(frame, cover_stage);
-    place(frame, cover_hint, 0, 0, unit, 0, fill_and_stroke);
+    place(frame, cover_hint, 0, 0, unit, 0, opxy::draw::Paint::fill_and_stroke);
     u32 budget = most_changes;
-    place_tiles(state, frame, bits, map, k, orbits, hiss, hiss_bits, depth16(input.slots[kDepth]), ms, snap, budget, bright);
+    place_tiles(state, frame, bits, map, k, orbits, hiss, hiss_bits, depth16(input.slots()[kDepth]), ms, snap, budget, bright);
     place_pins(frame, bits, orbits.moving, hiss, snap, budget);
     // The tape. The slot playing (the first at rest, as time goes while a note
     // is held) reads the slice the map put there, as the engine finds it.
@@ -590,8 +590,8 @@ inline void display(DisplayState& state, const Input& input, Frame& frame) {
     // the header staying bright.
     const SampleSlot& tape = tape_slot;
     sample_view::place_waveform(frame, sample_line, overview, tape, state.wave_key, snap, 12);
-    sample_view::place_trim_marks(frame, mark_first, overview, tape, input.shift ? 15 : 9);
-    sample_view::place_shift_overlay(frame, overlay_cover, overlay_icon, overlay_text, tape, input.shift != 0);
+    sample_view::place_trim_marks(frame, mark_first, overview, tape, input.isShiftHeld() ? 15 : 9);
+    sample_view::place_shift_overlay(frame, overlay_cover, overlay_icon, overlay_text, tape, input.isShiftHeld() != 0);
     u32 left = budget > 4 ? budget : 4;   // what's left, and a little
     place_cuts(frame, sample, bits, hiss, snap, left);
     place_reading(frame, sample, input, bits, hiss, hiss_bits, source, bright);

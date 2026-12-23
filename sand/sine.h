@@ -1,5 +1,5 @@
 #pragma once
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 
 namespace sand {
 // A quarter cycle of a sine, 1024 steps a cycle, Q15: entries 0 to 256, from 0

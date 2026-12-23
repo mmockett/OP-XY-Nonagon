@@ -89,19 +89,19 @@ inline void scale(Scene& s) {
 }
 
 // The photograph's scene from the controls.
-inline Scene scene_of(const opxy::draw::Input& in) {
+inline Scene scene_of(const opxy::SynthScreenInput& in) {
     Scene s;
-    s.mach = flight::mach(in.slots[MACH]);
-    s.distance = flight::sound_seconds(flight::pass_metres(in.slots[PASS]));
-    s.length = flight::dur(in.slots[DUR]);
-    s.tune = flight::tune(in.slots[TUNE]);
-    s.echo = flight::echo_level(in.slots[ECHO]) > 0 ? 1 : 0;
+    s.mach = flight::mach(in.slots()[MACH]);
+    s.distance = flight::sound_seconds(flight::pass_metres(in.slots()[PASS]));
+    s.length = flight::dur(in.slots()[DUR]);
+    s.tune = flight::tune(in.slots()[TUNE]);
+    s.echo = flight::echo_level(in.slots()[ECHO]) > 0 ? 1 : 0;
     // the plate 4 px (1.5 m) to 23 px (63 m) under the wire: 4 + 3.6 log2(h / 1.5 m)
-    s.height = 4096 + ((flight::q16(in.slots[ECHO]) * 19906) >> 16);
-    s.boom = flight::amount(in.slots[BOOM]);
-    s.source = flight::source(in.slots[SOURCE]);
+    s.height = 4096 + ((flight::q16(in.slots()[ECHO]) * 19906) >> 16);
+    s.boom = flight::amount(in.slots()[BOOM]);
+    s.source = flight::source(in.slots()[SOURCE]);
     // The listener 10 px (3 m) to 80 px (300 m) under the line of flight.
-    s.reach = 10 * unit + ((flight::q16(in.slots[PASS]) * 70) >> 6);
+    s.reach = 10 * unit + ((flight::q16(in.slots()[PASS]) * 70) >> 6);
     scale(s);
     return s;
 }
@@ -233,11 +233,11 @@ inline void display_reset(DisplayState& state) {
     state.boom_age = state.echo_age = -1;
 }
 
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SynthScreenInput& input, Frame& frame) {
     using namespace opxy::draw;
     const NoteEvents events = state.notes.update(input);
-    const i32 dt = clamp(input.elapsed, 0, 102);
-    const bool snap = !state.initialized || state.track != input.track || input.reduced_motion;
+    const i32 dt = clamp(input.elapsed(), 0, 102);
+    const bool snap = !state.initialized || state.track != input.track().firmwareIndex() || input.reducedMotion();
     const Scene target = scene_of(input);
     if (!state.initialized) {
         // The reshaping outlines' first geometry: small rings, until drawn.
@@ -255,8 +255,8 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
 
     if (snap) {
         state.eased = target;
-        if (!state.initialized || state.track != input.track) {
-            state.serial = input.note_serial;
+        if (!state.initialized || state.track != input.track().firmwareIndex()) {
+            state.serial = input.noteSerial();
             state.flying = 0;
         }
     } else {
@@ -278,13 +278,13 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // the amp envelope known, the envelope's end), or the flight's last sound
     // arriving, ends it. heard is the envelope's level in sixteenths (all of
     // it without one).
-    const bool started = input.note_serial != state.serial;
+    const bool started = input.noteSerial() != state.serial;
     const bool follows = nonagon_amp::follow(state.amp, input, started);
     const i32 heard = follows ? nonagon_amp::level_steps(state.amp, 16) : 16;
     const bool let_go = follows ? !nonagon_amp::sounding(state.amp) || heard <= 0 : events.hold_ended;
     if (started) {
-        state.serial = input.note_serial;
-        if (!input.reduced_motion) {
+        state.serial = input.noteSerial();
+        if (!input.reducedMotion()) {
             state.flying = 1;
             state.flight = target;
             state.elapsed = 0;
@@ -299,7 +299,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             // The plate's image of the flight passes at d + 2h, at the same time.
             state.echo_cone = -1;
             if (target.echo) {
-                const i32 h = flight::sound_seconds(flight::height_metres(input.slots[ECHO]));
+                const i32 h = flight::sound_seconds(flight::height_metres(input.slots()[ECHO]));
                 const flight::Timeline image = flight::timeline(target.mach, target.distance + 2 * h, target.length, state.before);
                 if (image.has_cone) state.echo_cone = image.start + image.cone - state.line.start;
             }
@@ -313,7 +313,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // A flight's own end (its last sound heard) waits for a projectile still
     // leaving the plate behind the mask; nothing else is shown by then.
     const bool over = (state.elapsed << 6) > state.line.length + 22938 && !state.bullet.r;
-    if (state.flying && (let_go || input.reduced_motion || over)) {
+    if (state.flying && (let_go || input.reducedMotion() || over)) {
         state.flying = 0;
         state.boom_age = state.echo_age = -1;
     }
@@ -350,7 +350,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     state.bullet.r = shown ? 1 : 0;
     const bool body = shown && state.bullet.x + plate::tail[shape] < plate::mask;   // not yet wholly behind it
     for (u32 i = 0; i < node::projectiles; ++i) {
-        if (i == shape && body) place(frame, node::projectile + i, state.bullet.x & ~255, ly, unit, metal, fill_and_stroke);
+        if (i == shape && body) place(frame, node::projectile + i, state.bullet.x & ~255, ly, unit, metal, opxy::draw::Paint::fill_and_stroke);
         else hide(frame, node::projectile + i);
     }
 
@@ -363,7 +363,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         const i32 m = clamp(sc.mach, slowest, quickest);
         const i32 py = plate::scale_bottom * unit -
                        (((m - slowest) >> 6) * ((plate::scale_bottom - plate::scale_top) * unit)) / ((quickest - slowest) >> 6);
-        place(frame, node::pointer, (plate::scale_x + 3) * unit, py & ~255, unit, pointer_grey, stroke);
+        place(frame, node::pointer, (plate::scale_x + 3) * unit, py & ~255, unit, pointer_grey, opxy::draw::Paint::stroke);
         const i32 t_ms = state.flying ? ((now >> 6) * 1000) >> 10 : 0;
         const i32 first_ms = state.flying ? -(((before >> 6) * 1000) >> 10) : -(1 << 20);
         i32 newest = state.flying ? (t_ms >= 0 ? t_ms / spark_ms : -((-t_ms + spark_ms - 1) / spark_ms)) : -1;
@@ -384,7 +384,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             const i32 x = cx + clamp(((j * spark_ms) * speed) >> 4, -800 * unit, 800 * unit);
             if ((x >> 10) - 4 < plate::left || x - 820 >= plate::mask || x > state.bullet.x + plate::tail[shape] - 3 * unit) continue;   // clear of its tail
             const u32 n = static_cast<u32>(((j % 8) + 8) % 8);
-            place(frame, node::spark + n, x & ~511, ly, unit, spark_grey, stroke);
+            place(frame, node::spark + n, x & ~511, ly, unit, spark_grey, opxy::draw::Paint::stroke);
             used[n] = true;
             ++shown;
         }
@@ -396,7 +396,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // to 30 at full air) and dims the rest. Above Mach 1 a ring shows only
     // while its tangent point lies on the cone's drawn arm, r sqrt(M^2 - 1)
     // within its reach, so the cone holds every ring ---
-    const i32 air = flight::amount(input.slots[AIR]);
+    const i32 air = flight::amount(input.slots()[AIR]);
     i32 extent = radius * unit - ((radius * unit) >> 10) * ((air * 655) >> 15);
     if (state.flying && follows) extent = extent * heard / 16;               // as far as the sound is loud
     i32 contain = 1 << 20;                                                     // the largest ring the cone holds, pixels
@@ -436,7 +436,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             const i32 far = (m.r * 16) / (radius * unit);                     // 0..16
             const i32 grey = ring_near - ((far * (2 * 32768 + 8 * air)) >> 19);
             place(frame, node::ring + i, m.x & ~511, ly, clamp(((m.r & ~511) + 256) / (plate::ring_radius * static_cast<i32>(i + 1)), 1, 2 * unit),
-                  static_cast<u32>(clamp(grey, 5, 15)), stroke);
+                  static_cast<u32>(clamp(grey, 5, 15)), opxy::draw::Paint::stroke);
         } else hide(frame, node::ring + i);
     }
 
@@ -476,13 +476,13 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             frame.paths[n].key = ++state.key;
             last[2] = up; last[3] = down;
         }
-        place(frame, n, ax & ~255, ly, 2 * unit, which ? (shock_grey > 8 ? shock_grey - 3 : 5) : shock_grey, stroke);
+        place(frame, n, ax & ~255, ly, 2 * unit, which ? (shock_grey > 8 ? shock_grey - 3 : 5) : shock_grey, opxy::draw::Paint::stroke);
     }
     state.shock_mach = shape_mach;
     state.shock_look = look;
 
     // --- the plate, and the shock it reflects ---
-    if (sc.echo) place(frame, node::plate, cx, (wy + sc.height) & ~511, unit, plate_grey, stroke);
+    if (sc.echo) place(frame, node::plate, cx, (wy + sc.height) & ~511, unit, plate_grey, opxy::draw::Paint::stroke);
     else hide(frame, node::plate);
     bool reflected = false;
     const i32 py = wy + sc.height;
@@ -512,7 +512,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
                         path.key = ++state.key;
                         last[2] = len; last[3] = cos_mu >> 8;
                     }
-                    place(frame, node::reflected, gx & ~255, py & ~511, 2 * unit, reflected_grey, stroke);
+                    place(frame, node::reflected, gx & ~255, py & ~511, 2 * unit, reflected_grey, opxy::draw::Paint::stroke);
                     reflected = true;
                 }
             }
@@ -533,19 +533,19 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
                 frame.paths[node::wake].key = ++state.key;
                 state.wake[0] = room; state.wake[1] = phase;
             }
-            place(frame, node::wake, tx & ~255, ly, 2 * unit, wake_grey, stroke);
+            place(frame, node::wake, tx & ~255, ly, 2 * unit, wake_grey, opxy::draw::Paint::stroke);
         } else { hide(frame, node::wake); state.wake[0] = -1; }
     }
 
     // --- the listener, and the booms' flashes at its ear ---
-    place(frame, node::wire, wx, wy & ~511, unit, wire_grey, fill_and_stroke);
+    place(frame, node::wire, wx, wy & ~511, unit, wire_grey, opxy::draw::Paint::fill_and_stroke);
     if (state.flying && state.boom_at >= 0 && state.boom_age < 0 && (state.elapsed << 6) >= state.boom_at) state.boom_age = 0;
     if (state.flying && state.echo_cone >= 0 && state.echo_age < 0 && (state.elapsed << 6) >= state.echo_cone) state.echo_age = 0;
     const i32 age = state.boom_age >= 0 && state.boom_age < flash ? state.boom_age
                   : state.echo_age >= 0 && state.echo_age < flash ? state.echo_age : -1;
     if (age >= 0) {
         const i32 s = 614 + (age * 1434) / flash;                     // 0.6 .. 2 of its 10 px
-        place(frame, node::glow, wx, (wy - unit) & ~511, s & ~63, static_cast<u32>(15 - (age * 9) / flash), stroke);
+        place(frame, node::glow, wx, (wy - unit) & ~511, s & ~63, static_cast<u32>(15 - (age * 9) / flash), opxy::draw::Paint::stroke);
     } else hide(frame, node::glow);
 
     // --- where the sound heard now left the projectile ---
@@ -572,7 +572,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
                     if (sigma[j] < -(before >> 6) || sigma[j] > (after >> 6)) continue;
                     const i32 hx = cx + clamp((sigma[j] * speed) >> 4, -800 * unit, 800 * unit);
                     if ((hx >> 10) - 4 < plate::left || hx - 4 * unit >= plate::mask) continue;
-                    place(frame, node::heard + marks, hx & ~511, ly, unit, bright, stroke);
+                    place(frame, node::heard + marks, hx & ~511, ly, unit, bright, opxy::draw::Paint::stroke);
                     ++marks;
                 }
             }
@@ -588,37 +588,37 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         // mach: the Mach number itself, "1.67" (with an M it would run into
         // the next column in the OP-XY's font)
         char* o = values[MACH];
-        decimal(o, flight::mach(input.slots[MACH]), 2);
+        decimal(o, flight::mach(input.slots()[MACH]), 2);
         *o = 0;
         o = values[PASS];
-        const i32 metres = flight::pass_metres(input.slots[PASS]);
+        const i32 metres = flight::pass_metres(input.slots()[PASS]);
         decimal(o, metres, metres < 10 * flight::one ? 1 : 0);
         *o++ = 'm'; *o = 0;
-        copy(values[SOURCE], header_capacity, names[flight::source(input.slots[SOURCE])]);
+        copy(values[SOURCE], header_capacity, names[flight::source(input.slots()[SOURCE])]);
         o = values[DUR];
-        decimal(o, flight::dur(input.slots[DUR]), 1);
+        decimal(o, flight::dur(input.slots()[DUR]), 1);
         *o++ = 's'; *o = 0;
         // boom: the shock's rise, 100 Hz * 100^boom (a thump low, a crack high)
-        const i32 b = flight::amount(input.slots[BOOM]);
+        const i32 b = flight::amount(input.slots()[BOOM]);
         if (b <= 0) copy(values[BOOM], header_capacity, "off");
         else hertz(values[BOOM], (100 * flight::exp2_q16((b * 13607) >> 10)) >> 16);
         // air: the corner of its low-pass at the closest pass
-        const i32 corner = flight::air_hertz(flight::amount(input.slots[AIR]), metres);
+        const i32 corner = flight::air_hertz(flight::amount(input.slots()[AIR]), metres);
         if (corner >= 20000) copy(values[AIR], header_capacity, "open");
         else hertz(values[AIR], corner);
         // tune: where the flight's end settles against the key, semitones:
         // 0 at tune's top, where it lands on the key
-        const i32 u = flight::tune(input.slots[TUNE]), len = flight::dur(input.slots[DUR]);
-        const i32 span = flight::tune_span(flight::mach(input.slots[MACH]), flight::sound_seconds(metres), len, flight::approach(len, u));
+        const i32 u = flight::tune(input.slots()[TUNE]), len = flight::dur(input.slots()[DUR]);
+        const i32 span = flight::tune_span(flight::mach(input.slots()[MACH]), flight::sound_seconds(metres), len, flight::approach(len, u));
         const i32 st = (flight::mul16(span, (65536 - u) >> 1) * 12 + 32768) >> 16;
         o = values[TUNE];
         if (st > 0) *o++ = '-';
         digits(o, static_cast<u32>(st));
         *o++ = 's'; *o++ = 't'; *o = 0;
-        if (flight::echo_level(input.slots[ECHO]) <= 0) copy(values[ECHO], header_capacity, "off");
+        if (flight::echo_level(input.slots()[ECHO]) <= 0) copy(values[ECHO], header_capacity, "off");
         else {
             o = values[ECHO];
-            const i32 h = flight::height_metres(input.slots[ECHO]);
+            const i32 h = flight::height_metres(input.slots()[ECHO]);
             decimal(o, h, h < 10 * flight::one ? 1 : 0);
             *o++ = 'm'; *o = 0;
         }
@@ -626,6 +626,6 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     page_header(state.header, input, frame, titles, values, node::header);
 
     state.initialized = 1;
-    state.track = input.track;
+    state.track = input.track().firmwareIndex();
 }
 }

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sdk": "1.10",
+  "sdk": "^2.0",
   "kind": "sample",
   "description": "A window of the sample laid out as a square and scrambled by Arnold's cat map, until it returns exactly.",
   "base": "sampler",

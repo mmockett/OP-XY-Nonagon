@@ -258,7 +258,7 @@ inline u32 put(Frame& frame, u32 n, i32 x, i32 y, i32 scale, u32 grey, Paint pai
     return 1;
 }
 inline u32 conceal(Frame& frame, u32 n) {
-    return put(frame, n, hidden_x * unit, hidden_y * unit, unit, 0, keep);
+    return put(frame, n, hidden_x * unit, hidden_y * unit, unit, 0, opxy::draw::Paint::keep);
 }
 // Places a node only when it has moved a pixel or changed shade.
 inline void nudge(Frame& frame, u32 n, i32 x, i32 y, u32 grey, Paint paint) {
@@ -333,9 +333,9 @@ namespace screen {
 // Places a node turned, when it is not already so.
 inline void put_turned(Frame& frame, u32 n, i32 x, i32 y, i32 scale, Turn t, u32 grey) {
     const Node& d = frame.nodes[n];
-    if (d.x == x && d.y == y && d.scale == scale && d.cos == t.cos && d.sin == t.sin && d.shade == grey && d.paint == stroke)
+    if (d.x == x && d.y == y && d.scale == scale && d.cos == t.cos && d.sin == t.sin && d.shade == grey && d.paint == opxy::draw::Paint::stroke)
         return;
-    place(frame, n, x, y, scale, grey, stroke);
+    place(frame, n, x, y, scale, grey, opxy::draw::Paint::stroke);
     turn(frame, n, t);
 }
 // A rough fingerprint of every control, to see one turn.
@@ -353,10 +353,10 @@ inline void display_reset(DisplayState& state) {
     state.initialized = 0;   // the next frame snaps everything into place
 }
 
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SynthScreenInput& input, Frame& frame) {
     using namespace opxy::draw;
     using namespace screen;
-    const i32* slots = input.slots;
+    const i32* slots = input.slots().data();
 
     // The controls.
     const bool hand = spin::held(slots[SPIN]);
@@ -389,17 +389,17 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
 
     // Time.
     state.notes.update(input);
-    const bool fresh = !state.initialized || state.track != input.track;
-    const bool reduced = input.reduced_motion != 0;
-    const i32 dt = fresh ? 0 : clamp(input.elapsed, 0, 102);
+    const bool fresh = !state.initialized || state.track != input.track().firmwareIndex();
+    const bool reduced = input.reducedMotion() != 0;
+    const i32 dt = fresh ? 0 : clamp(input.elapsed(), 0, 102);
     const u32 keep = fresh || reduced ? 0u : page_header_detail::remaining(static_cast<u32>(dt));
-    const bool held = input.held_notes != 0 && input.held_notes <= 128;
+    const bool held = input.heldNotes().valueOr(opxy::draw::notes_unavailable) != 0 && input.heldNotes().valueOr(opxy::draw::notes_unavailable) <= 128;
     const i32 radius = radius_of[size] * unit;
     const u32 print = fingerprint(slots);
     if (fresh) {
         state.initialized = 1;
-        state.track = input.track;
-        state.serial = input.note_serial;
+        state.track = input.track().firmwareIndex();
+        state.serial = input.noteSerial();
         for (u32 k = 0; k < spin::most; ++k) {
             ScreenDisk& d = state.disk[k];
             d.rolling = 0;
@@ -422,7 +422,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
 
     // The track's amp envelope (amp.h): what is heard of the disks, Q15, all
     // of it without one. With it, the voice spins them until it ends.
-    const bool started = !fresh && input.note_serial != state.serial;
+    const bool started = !fresh && input.noteSerial() != state.serial;
     const bool follows = nonagon_amp::follow(state.amp, input, started);
     const i32 heard = follows ? nonagon_amp::level(state.amp) : 32768;
     const bool voiced = !follows || (nonagon_amp::sounding(state.amp) && heard > 0);
@@ -445,7 +445,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         state.poised = 1;
         state.count = spin::count(slots[MANY]);
     }
-    state.serial = input.note_serial;
+    state.serial = input.noteSerial();
     state.spin = static_cast<i32>(print);
 
     // Their lives, a block of 64 samples at a time, as the voices step them.
@@ -454,7 +454,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // known, kept at hold while it sounds, and stopped when it ends. Lives catch up a
     // second a frame, so a slow screen keeps time with the voices; motion
     // eases on the frame's time, at most 0.1 s.
-    state.owed += (fresh ? 0 : clamp(input.elapsed, 0, 1024)) * 11025 / 16;
+    state.owed += (fresh ? 0 : clamp(input.elapsed(), 0, 1024)) * 11025 / 16;
     const i32 blocks = state.owed >> 10;
     state.owed &= 1023;
     const bool kept = hand && (follows ? voiced : held);
@@ -581,19 +581,19 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         outline(frame, node::face, points, state.key, fresh, coarse);
     }
     const i32 hop = -jitter;   // up the screen, and down in the mirror at its flattening
-    put(frame, node::disk, cx, cy + hop, 2 * unit, brightest, stroke);
-    put(frame, node::edge, cx, cy + hop, 2 * unit, second, stroke);
+    put(frame, node::disk, cx, cy + hop, 2 * unit, brightest, opxy::draw::Paint::stroke);
+    put(frame, node::edge, cx, cy + hop, 2 * unit, second, opxy::draw::Paint::stroke);
     // The face, seen at under 12 degrees, is too thin to draw.
     const i32 open = (pose.ca * scene::sin_e - (pose.sa * pose.st >> 10) * scene::cos_e) >> 14;   // sin, Q10
-    if (open >= face_open) put(frame, node::face, cx, cy + hop, 2 * unit, second, stroke);
+    if (open >= face_open) put(frame, node::face, cx, cy + hop, 2 * unit, second, opxy::draw::Paint::stroke);
     else conceal(frame, node::face);
-    if (ground == 0) put(frame, node::reflection, cx, cy - (hop * scene::mirrored >> 10), 2 * unit, faint, stroke);
+    if (ground == 0) put(frame, node::reflection, cx, cy - (hop * scene::mirrored >> 10), 2 * unit, faint, opxy::draw::Paint::stroke);
     else conceal(frame, node::reflection);
 
     // The contact point (hidden when the disk is in front of it).
     if (lead.rolling && pose.st < 300) {
         const Point p = lay(pose, 0, -pose.half, pose.radius, false);
-        nudge(frame, node::glint, cx + p.x, cy + p.y + hop, brightest, stroke);
+        nudge(frame, node::glint, cx + p.x, cy + p.y + hop, brightest, opxy::draw::Paint::stroke);
     } else {
         conceal(frame, node::glint);
     }
@@ -642,7 +642,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         const u32 behind = (head + node::trails - j) % node::trails;
         const bool lit = lead.rolling && !reduced && (blur || behind < 3);
         if (!lit || (j >= 1 && j <= 10)) { conceal(frame, n_); continue; }   // 1 to 10 are behind the disk
-        put(frame, n_, cx, cy, scale, blur ? third : behind == 0 ? brightest : behind == 1 ? second : third, stroke);
+        put(frame, n_, cx, cy, scale, blur ? third : behind == 0 ? brightest : behind == 1 ? second : third, opxy::draw::Paint::stroke);
     }
     // The base's own marks: wood's grain, stone's specks and veins. Swapping
     // them has a budget a frame.
@@ -654,7 +654,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         if (show == shown && d.scale) continue;
         if (!spare && d.scale) continue;
         if (d.scale) --spare;
-        if (show) put(frame, j, 0, 0, unit, third, j >= node::speck && j < node::speck + 4 ? fill_and_stroke : stroke);
+        if (show) put(frame, j, 0, 0, unit, third, j >= node::speck && j < node::speck + 4 ? opxy::draw::Paint::fill_and_stroke : opxy::draw::Paint::stroke);
         else conceal(frame, j);
     }
 
@@ -690,7 +690,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         else conceal(frame, at + 2);
         if (d.rolling && !reduced) {
             const Point c = project(x + (rc * sine(way_ + 900) >> 10), y + (rc * sine(way_) >> 10), 0);
-            nudge(frame, at + 3, cx + c.x, cy + c.y, second, stroke);
+            nudge(frame, at + 3, cx + c.x, cy + c.y, second, opxy::draw::Paint::stroke);
         } else {
             conceal(frame, at + 3);
         }
@@ -738,10 +738,10 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             grey += static_cast<u32>(static_cast<i32>(brightest - third) * (ringing - since) / ringing * heard >> 15);
         const i32 size_ = (r << 10) / authored;
         const Node& d = frame.nodes[n_];
-        if (d.x == cx && d.y == cy && d.scale == size_ && d.shade == grey && d.paint == stroke) continue;
+        if (d.x == cx && d.y == cy && d.scale == size_ && d.shade == grey && d.paint == opxy::draw::Paint::stroke) continue;
         if (!fresh && moved >= 3) continue;
         ++moved;
-        put(frame, n_, cx, cy, size_, grey, stroke);
+        put(frame, n_, cx, cy, size_, grey, opxy::draw::Paint::stroke);
     }
 }
 }

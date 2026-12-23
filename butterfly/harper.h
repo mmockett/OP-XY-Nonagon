@@ -1,5 +1,5 @@
 #pragma once
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 #include "tables.h"
 
 // Harper's equation, shared by the engine and the screen.

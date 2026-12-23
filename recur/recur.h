@@ -2,7 +2,7 @@
 // What the sound and the screen share: the maps, their recurrence periods,
 // the permutation for any iteration, and how the controls set the iteration
 // being played. Integer only, so display code can use it too.
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 
 namespace recur {
 using opxy::i32;

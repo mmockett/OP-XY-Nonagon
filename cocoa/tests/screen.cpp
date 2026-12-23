@@ -234,7 +234,7 @@ struct Run {
     unsigned tick() {
         apply();
         last = frame;
-        display(state, in, frame);
+        display(state, opxy::SynthScreenInput{in, false, {}, {}, {}}, frame);
         unsigned which = 0;
         const char* why = invalid(frame, which);
         if (why) {

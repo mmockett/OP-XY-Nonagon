@@ -292,7 +292,7 @@ void screen_follows() {
     for (int k = 0; k < 4; ++k) { input.parameters[k] = input.slots[k]; input.shown[k] = static_cast<opxy::u8>(k); }
     input.held_notes = 0;
     coin::display_reset(state);
-    coin::display(state, input, frame);
+    coin::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     check(opxy::draw::valid(frame), "the first frame is invalid");
     input.note_serial = 1;
     input.held_notes = 1;
@@ -304,7 +304,7 @@ void screen_follows() {
     for (int f = 0; f < 30 * 6; ++f) {
         if (f == 30 * 4) input.slots[coin::SIZE] = q31(0.7);   // a turn of size as it lies still
         std::memcpy(&before, &frame, sizeof(frame));
-        coin::display(state, input, frame);
+        coin::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         valid = valid && opxy::draw::valid(frame);
         if (!stopped && state.disk[0].life <= 0) { stopped = true; at = f / 30.0; }
         long n = 0;
@@ -319,7 +319,7 @@ void screen_follows() {
     long idle = 0;
     for (int f = 0; f < 30; ++f) {
         std::memcpy(&before, &frame, sizeof(frame));
-        coin::display(state, input, frame);
+        coin::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         idle += std::memcmp(&frame, &before, sizeof(frame)) != 0;
     }
     std::printf("screen: its disk stops at %.2f s (the voice's settle time %.2f s); churn at 30 fps: mean %.1f, peak %ld "

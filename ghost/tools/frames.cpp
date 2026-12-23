@@ -1,7 +1,7 @@
 // Runs Ghost's screen through a scripted session on the host: checks every
 // frame, counts the nodes that change each frame (a path whose key changes
 // counts as its node), and writes chosen frames as JSON for tools/frame2svg.py.
-//   clang++ -std=c++11 -O2 -I<sdk>/sdk/include tools/frames.cpp -o frames && ./frames <folder> [fps]
+//   clang++ -std=c++17 -O2 -DOPXY_SDK_V2 -I.opxy/generated -I<sdk>/sdk/include tools/frames.cpp <sdk>/sdk/host/display_doubles.cpp -o frames && ./frames <folder> [fps] [--envelope]
 //   ./frames clear: checks nothing drawn ever reaches the footlights or the hint
 #include "../display.cpp"
 #include <algorithm>
@@ -9,18 +9,17 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <string>
 
-namespace {
-opxy::draw::SampleOverview overview;
-}
-extern "C" const opxy::draw::SampleOverview* opxy_sample_overview() { return &overview; }
+#include "../tests/screen_fixture.h"
 
 namespace {
 using opxy::i32;
 using opxy::u32;
 using namespace opxy::draw;
 
+constexpr double pi = 3.14159265358979323846;
 i32 at(double v) { return i32(v * 2147483647.0); }
 
 // A sample loaded: six seconds of a sung phrase, its overview's bins three
@@ -39,8 +38,8 @@ void load() {
         for (const auto& l : lines)
             if (t > l[0] && t < l[1]) {
                 const double u = (t - l[0]) / (l[1] - l[0]);
-                const double swell = std::pow(std::sin(M_PI * u), 0.5) * (1 - 0.35 * u);
-                const double syllables = 0.45 + 0.55 * std::fabs(std::sin(u * M_PI * (l[0] < 0.3 ? 4 : 3)));
+                const double swell = std::pow(std::sin(pi * u), 0.5) * (1 - 0.35 * u);
+                const double syllables = 0.45 + 0.55 * std::fabs(std::sin(u * pi * (l[0] < 0.3 ? 4 : 3)));
                 level = std::fmax(level, swell * syllables);
             }
         level *= 0.8 + 0.2 * jitter();
@@ -95,24 +94,34 @@ void check_outlines(const ghost::Frame& f, const char* when) {
 }
 
 void dump(const ghost::Frame& f, const std::string& path) {
-    FILE* out = std::fopen(path.c_str(), "w");
-    std::fprintf(out, "{\"nodes\":[");
+    std::ofstream out(path);
+    out.exceptions(std::ios::failbit | std::ios::badbit);
+    out << "{\"nodes\":[";
     for (u32 i = 0; i < ghost::Frame::node_count; ++i) {
         const Node& n = f.nodes[i];
-        std::fprintf(out, "%s[%d,%d,%d,%d,%d,%u,%u]", i ? "," : "", n.x, n.y, n.scale, n.cos, n.sin, n.shade, u32(n.paint));
+        if (i) out << ',';
+        out << '[' << n.x << ',' << n.y << ',' << n.scale << ',' << n.cos << ',' << n.sin
+            << ',' << u32(n.shade) << ',' << u32(n.paint) << ']';
     }
-    std::fprintf(out, "],\"paths\":[");
+    out << "],\"paths\":[";
     for (u32 p = 0; p < ghost::Frame::path_count; ++p) {
-        std::fprintf(out, "%s[", p ? "," : "");
-        for (u32 i = 0; i < ghost::Frame::point_count; ++i)
-            std::fprintf(out, "%s[%d,%d]", i ? "," : "", f.paths[p].points[i].x, f.paths[p].points[i].y);
-        std::fprintf(out, "]");
+        if (p) out << ',';
+        out << '[';
+        for (u32 i = 0; i < ghost::Frame::point_count; ++i) {
+            const auto& point = f.paths[p].points[i];
+            if (i) out << ',';
+            out << '[' << point.x << ',' << point.y << ']';
+        }
+        out << ']';
     }
-    std::fprintf(out, "],\"texts\":[");
-    for (u32 i = 0; i < ghost::Frame::text_count; ++i)
-        std::fprintf(out, "%s[%d,%d,%d,\"%s\"]", i ? "," : "", f.texts[i].x, f.texts[i].y, f.texts[i].scale, f.texts[i].chars);
-    std::fprintf(out, "]}\n");
-    std::fclose(out);
+    out << "],\"texts\":[";
+    for (u32 i = 0; i < ghost::Frame::text_count; ++i) {
+        const auto& t = f.texts[i];
+        if (i) out << ',';
+        out << '[' << t.x << ',' << t.y << ',' << t.scale << ",\"" << t.chars << "\"]";
+    }
+    out << "]}\n";
+    out.close();
 }
 
 struct Session {
@@ -150,7 +159,7 @@ struct Session {
         for (u32 k = 0; k < count; ++k) {
             input.elapsed = i32(1024 / fps);
             for (u32 i = 0; i < 4; ++i) input.parameters[i] = input.slots[input.shown[i]];
-            ghost::display(state, input, frame);
+            ghost::display(state, snapshot(input), frame);
             if (every && frames % every == 0) {   // after display, so the first isn't the blank frame
                 char name[32];
                 std::snprintf(name, sizeof name, "/frame-%04u.json", dumped++);
@@ -186,7 +195,6 @@ struct Session {
 // 50 and 100, the others at their defaults, a sample loaded and a note held
 // 0.7 s; then no sample, bed at 0, 50 and 100: the hint, and bed's whisper.
 int sheet(const std::string& dir) {
-    const char* const names[8] = {"ring", "voice", "split", "trade", "beat", "orbit", "near", "bed"};
     const double values[3] = {0, 0.5, 1};
     for (u32 c = 0; c < 8; ++c)
         for (u32 v = 0; v < 3; ++v) {
@@ -195,7 +203,7 @@ int sheet(const std::string& dir) {
             s.input.slots[c] = at(values[v]);
             s.press();
             char name[48];
-            std::snprintf(name, sizeof name, "sheet-%s-%u", names[c], u32(values[v] * 100));
+            std::snprintf(name, sizeof name, "sheet-%s-%u", ghost::params::kTable[c].label, u32(values[v] * 100));
             s.run(0.7, name);
         }
     const opxy::i32 gains[3] = {-30, 0, 20};
@@ -290,13 +298,13 @@ int clear() {
                     for (u32 k = 0; k < 64; ++k) { px[k] = s.frame.paths[i].points[k].x / 1024.0; py[k] = s.frame.paths[i].points[k].y / 1024.0; }
                     count = 64;
                 } else if (i == ghost::twin_mouth) {
-                    for (u32 k = 0; k < 24; ++k) { px[k] = 3 * std::cos(k * M_PI / 12); py[k] = 3.5 * std::sin(k * M_PI / 12); }
+                    for (u32 k = 0; k < 24; ++k) { px[k] = 3 * std::cos(k * pi / 12); py[k] = 3.5 * std::sin(k * pi / 12); }
                     count = 24;
                 } else if (i >= ghost::extra_first && i < ghost::extra_first + 2) {
                     for (u32 k = 0; k < 64; ++k) { px[k] = ghost::figure_bowed[2 * k] * 0.2; py[k] = ghost::figure_bowed[2 * k + 1] * 0.2; }
                     count = 64;
                 } else {   // a halo
-                    for (u32 k = 0; k < 40; ++k) { px[k] = 15 * std::cos(k * M_PI / 20); py[k] = 15 * std::sin(k * M_PI / 20); }
+                    for (u32 k = 0; k < 40; ++k) { px[k] = 15 * std::cos(k * pi / 20); py[k] = 15 * std::sin(k * pi / 20); }
                     count = 40;
                 }
                 const double k = d.scale / 1024.0, c = d.cos / 1024.0, sn = d.sin / 1024.0;
@@ -320,10 +328,10 @@ int main(int argc, char** argv) {
     if (argc > 2 && std::string(argv[1]) == "gif") return gif(argv[2]);
     if (argc > 2 && std::string(argv[1]) == "sheet") return sheet(argv[2]);
     const std::string dir = argc > 1 ? argv[1] : ".";
-    const u32 fps = argc > 2 ? u32(std::atoi(argv[2])) : 60;
+    const u32 fps = argc > 2 && std::string(argv[2]) != "--envelope" ? u32(std::atoi(argv[2])) : 60;
     Session s(dir, fps);
-    // ENVELOPE=1: with a known amp envelope, a short attack and a long release (word 0.5, about 3 s to silence).
-    if (std::getenv("ENVELOPE")) s.input.amp = Envelope{0x08000000, 0, 0x7fffffff, 0x40000000};
+    // --envelope: with a known amp envelope, a short attack and a long release (word 0.5, about 3 s to silence).
+    if (argc > 2 && std::string(argv[argc - 1]) == "--envelope") s.input.amp = Envelope{0x08000000, 0, 0x7fffffff, 0x40000000};
     s.run(1.0, "rest");
     s.press(); s.run(0.15, "arriving"); s.run(1.5, "seance");
     s.release(); s.run(1.2, "fading");

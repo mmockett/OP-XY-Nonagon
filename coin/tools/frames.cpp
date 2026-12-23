@@ -69,7 +69,7 @@ int main(int argc, char** argv) {
                 c[k] = v == 0.5 && (k == 2 || k == 7) ? 0.625 : v;   // disk's glass, many's three
                 start();
                 set(c, k / 4);
-                for (int t = 0; t < 40; ++t) coin::display(state, input, frame);
+                for (int t = 0; t < 40; ++t) coin::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
                 dump();
             }
     } else {
@@ -77,12 +77,12 @@ int main(int argc, char** argv) {
         double c[8] = {0.37, 0.5, 0.125, 0.1667, 0.45, 0.6, 0.854, 0.625};
         start();
         set(c, 0);
-        coin::display(state, input, frame);
+        coin::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         for (int t = 0; t < 435; ++t) {
             if (t == 2 || t == 240) { ++input.note_serial; input.held_notes = 1; }
             if (t == 180 || t == 400) { ++input.note_off_serial; input.held_notes = 0; }
             if (t == 236) { c[1] = 0.7; c[2] = 0.375; c[7] = 0.125; set(c, 0); }
-            coin::display(state, input, frame);
+            coin::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             if (t % 5 == 0) dump();
         }
     }

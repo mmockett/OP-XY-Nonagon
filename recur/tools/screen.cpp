@@ -129,7 +129,7 @@ int main(int argc, char** argv) {
                     input.slots[recur::kStep] = at(scrambled ? 0.5 : 0);
                     frame = recur::Frame();
                     recur::display_reset(state);
-                    for (u32 f = 0; f < 40; ++f) recur::display(state, input, frame);
+                    for (u32 f = 0; f < 40; ++f) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
                     char name[64];
                     std::snprintf(name, sizeof name, "/print-%s-%u-%s.json", maps[m], 2u << g, scrambled ? "scrambled" : "rest");
                     dump(frame, folder + name);
@@ -148,7 +148,7 @@ int main(int argc, char** argv) {
                 input.slots[c] = c == recur::kMap ? choice_of(v, recur::map_count) : at(v * 0.5);
                 frame = recur::Frame();
                 recur::display_reset(state);
-                for (u32 f = 0; f < 40; ++f) recur::display(state, input, frame);
+                for (u32 f = 0; f < 40; ++f) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
                 char name[64];
                 if (c == recur::kMap) std::snprintf(name, sizeof name, "/sheet-map-%u.json", v);
                 else std::snprintf(name, sizeof name, "/sheet-%s-%u.json", names[c], v * 50);
@@ -160,7 +160,7 @@ int main(int argc, char** argv) {
             input.slots[recur::kFit] = at(v * 0.5);
             frame = recur::Frame();
             recur::display_reset(state);
-            for (u32 f = 0; f < 40; ++f) recur::display(state, input, frame);
+            for (u32 f = 0; f < 40; ++f) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             char name[64];
             std::snprintf(name, sizeof name, "/sheet-fit8-%u.json", v * 50);
             dump(frame, folder + name);
@@ -173,7 +173,7 @@ int main(int argc, char** argv) {
             overview.gain = gains[v];
             frame = recur::Frame();
             recur::display_reset(state);
-            for (u32 f = 0; f < 40; ++f) recur::display(state, input, frame);
+            for (u32 f = 0; f < 40; ++f) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             char name[64];
             std::snprintf(name, sizeof name, "/sheet-shift-%u.json", v * 50);
             dump(frame, folder + name);
@@ -193,10 +193,10 @@ int main(int argc, char** argv) {
             input.amp = envelopes[v];
             frame = recur::Frame();
             recur::display_reset(state);
-            recur::display(state, input, frame);
+            recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             input.note_serial += 1; input.held_notes = 1;
-            for (u32 f = 0; f < (v == 2 ? 15u : 120u); ++f) recur::display(state, input, frame);
-            if (v < 2) { input.held_notes = 0; input.note_off_serial += 1; for (u32 f = 0; f < 30; ++f) recur::display(state, input, frame); }
+            for (u32 f = 0; f < (v == 2 ? 15u : 120u); ++f) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
+            if (v < 2) { input.held_notes = 0; input.note_off_serial += 1; for (u32 f = 0; f < 30; ++f) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame); }
             input.held_notes = 0;
             char name[64];
             std::snprintf(name, sizeof name, "/sheet-env-%u.json", v * 50);
@@ -207,7 +207,7 @@ int main(int argc, char** argv) {
         overview.assigned = 0;
         frame = recur::Frame();
         recur::display_reset(state);
-        for (u32 f = 0; f < 5; ++f) recur::display(state, input, frame);
+        for (u32 f = 0; f < 5; ++f) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
         dump(frame, folder + "/sheet-empty.json");
         return 0;
     }
@@ -216,7 +216,7 @@ int main(int argc, char** argv) {
     u32 serial = 0, offs = 0, t = 0, written = 0;
     auto frame_at = [&](bool held, bool count_playing) {
         input.held_notes = held ? 1 : 0;
-        recur::display(state, input, frame);
+        recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
         counter.count(frame);
         if (count_playing) playing.count(frame);
         if (every && t % every == 0) {

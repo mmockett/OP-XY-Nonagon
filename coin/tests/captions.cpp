@@ -43,7 +43,7 @@ void show(const double (&c)[8]) {
             input.shown[k] = static_cast<opxy::u8>(k + 4 * page);
         }
         coin::display_reset(state);
-        coin::display(state, input, frame);
+        coin::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         for (unsigned t = 0; t < coin::Frame::text_count; ++t) seen.insert(frame.texts[t].chars);
     }
 }

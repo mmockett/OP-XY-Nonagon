@@ -6,13 +6,13 @@
 #include "display.h"
 #include "captions.h"
 #include "figure.h"
-#include <opxy/sample_overview.hpp>
+#include <opxy/sampling/SampleOverview.hpp>
 
 namespace ghost {
 namespace {
 using namespace opxy::draw;
 
-// The track's amp envelope as the screen follows it (SDK 1.10, input.amp),
+// The track's amp envelope as the screen follows it (input.ampEnvelope()),
 // so the note's motion lasts as long as its sound. The times and shapes are
 // stock OS 1.2.1's, from amp_curve.h (a byte-identical copy of the helper the
 // other suites use): a larger attack or decay is a longer stage, but a larger
@@ -338,40 +338,49 @@ inline void display_reset(DisplayState& state) {
     state.swell = Swell{0, 0, 0};
 }
 
-inline void display(DisplayState& state, const Input& input, Frame& frame) {
-    const SampleOverview& overview = *opxy_sample_overview();
+inline void display(DisplayState& state, const opxy::SampleScreenInput& input, Frame& frame) {
+    const SampleOverview& overview = input.sampleOverview();
     char values[8][header_capacity] = {};
     captions::fill(input, overview.assigned != 0, values);
-    const opxy::u8 pages[2][4] = {{kRing, kVoice, kSplit, kTrade}, {kBeat, kOrbit, kNear, kBed}};
-    const char* own[8];
-    for (u32 i = 0; i < 8; ++i) own[i] = captions::titles[i];
-    captions::shift_row(input, pages, overview, own, values);
-    const char* const titles[8] = {own[0], own[1], own[2], own[3], own[4], own[5], own[6], own[7]};
+    // Shift replaces the visible titles and captions, so use the dynamic header.
+    const auto& pages = page_header_slots;
+    const char* titles[8];
+    for (u32 i = 0; i < 8; ++i) titles[i] = params::kTable[i].label;
+    captions::shift_row(input, pages, overview, titles, values);
     page_header(state.header, input, frame, titles, values, header_first, pages);
 
-    if (state.track != input.track) {
+    const u32 track = input.track().firmwareIndex();
+    if (state.track != track) {
         const PageHeader header = state.header;
         display_reset(state);
         state.header = header;
-        state.track = input.track;
+        state.track = track;
     }
     const NoteEvents events = state.notes.update(input);
-    const bool held = input.held_notes != 0 && input.held_notes <= 128;
-    const bool still = input.reduced_motion != 0;
-    const u32 ms = u32(clamp(input.elapsed, 0, 102)) * 1000 >> 10;
+    const u32 notes = input.heldNotes().valueOr(0);
+    const bool held = notes != 0;
+    const bool still = input.reducedMotion();
+    const u32 ms = u32(clamp(input.elapsed(), 0, 102)) * 1000 >> 10;
     // With the track's amp envelope known, the figure follows it: it swells in
     // over the attack, holds at the sustain and fades over the release, still
     // circling while it sounds. Unknown, it eases in and fades over ring's time.
-    follow(state.swell, input.amp, held, events.hold_started, still, u32(clamp(input.elapsed, 0, 256)) * 15625u >> 4);
-    const bool enveloped = envelope_known(input.amp) && !still;
+    const auto amp = input.ampEnvelope();
+    const Envelope envelope = amp.valueOr(Envelope{-1, -1, -1, -1});
+    follow(state.swell, envelope, held, events.hold_started, still, u32(clamp(input.elapsed(), 0, 256)) * 15625u >> 4);
+    const bool enveloped = amp.hasValue() && !still;
     const bool moving = (held || (enveloped && state.swell.level)) && !still;
-    const u32 ring = level(input.slots[kRing]), sung = level(input.slots[kVoice]), split = level(input.slots[kSplit]);
-    const u32 trade = level(input.slots[kTrade]), beat = level(input.slots[kBeat]), orbit = level(input.slots[kOrbit]);
-    const u32 near = level(input.slots[kNear]), bed = level(input.slots[kBed]);
+    const u32 ring = level(input.normalized(params::Id::Ring).toQ31());
+    const u32 sung = level(input.normalized(params::Id::Voice).toQ31());
+    const u32 split = level(input.normalized(params::Id::Split).toQ31());
+    const u32 trade = level(input.normalized(params::Id::Trade).toQ31());
+    const u32 beat = level(input.normalized(params::Id::Beat).toQ31());
+    const u32 orbit = level(input.normalized(params::Id::Orbit).toQ31());
+    const u32 near = level(input.normalized(params::Id::Near).toQ31());
+    const u32 bed = level(input.normalized(params::Id::Bed).toQ31());
 
     if (events.hold_started) {
         // A new apparition: where its note begins round the head.
-        state.start = hash(input.note_serial * 0x9e3779b9u);
+        state.start = hash(input.noteSerial() * 0x9e3779b9u);
         state.circled = state.trade = 0;
         state.beat_ms = 0;
         state.scale = 0;   // appears in place, not eased from the last
@@ -429,11 +438,11 @@ inline void display(DisplayState& state, const Input& input, Frame& frame) {
     const i32 first_x = centre - half_apart, second_x = centre + half_apart;
     const Turn tilt = rotation(lean), back = rotation(-lean);
     // Each figure over its black silhouette, which hides what stands behind.
-    place(frame, mask, first_x, feet, state.scale, 0, keep);
+    place(frame, mask, first_x, feet, state.scale, 0, Paint::keep);
     turn(frame, mask, tilt);
-    place(frame, apparition, first_x, feet, state.scale, u32(shade), stroke);
+    place(frame, apparition, first_x, feet, state.scale, u32(shade), Paint::stroke);
     turn(frame, apparition, tilt);
-    place(frame, mouth, first_x, feet, state.scale, u32(shade), stroke);
+    place(frame, mouth, first_x, feet, state.scale, u32(shade), Paint::stroke);
     turn(frame, mouth, tilt);
     // The face, cy above the feet, riding each figure's turn.
     const Mouth m = mouth_for(sung);
@@ -442,11 +451,11 @@ inline void display(DisplayState& state, const Input& input, Frame& frame) {
     const i32 face_y[2] = {feet + ((tilt.cos * cy) >> 10), feet + ((back.cos * cy) >> 10)};
     const i32 twin_shade = shade;   // the glass's two faces give images alike
     if (twinned) {
-        place(frame, twin_mask, second_x, feet, state.scale, 0, keep);
+        place(frame, twin_mask, second_x, feet, state.scale, 0, Paint::keep);
         turn(frame, twin_mask, back);
-        place(frame, twin, second_x, feet, state.scale, u32(twin_shade), stroke);
+        place(frame, twin, second_x, feet, state.scale, u32(twin_shade), Paint::stroke);
         turn(frame, twin, back);
-        place(frame, twin_mouth, face_x[1], face_y[1], (state.scale * (m.rx + m.ry)) / 65, u32(twin_shade), stroke);
+        place(frame, twin_mouth, face_x[1], face_y[1], (state.scale * (m.rx + m.ry)) / 65, u32(twin_shade), Paint::stroke);
     } else { hide(frame, twin); hide(frame, twin_mouth); hide(frame, twin_mask); }
 
     // ring: a nimbus round each head, none at 0 to three rings at the
@@ -458,26 +467,26 @@ inline void display(DisplayState& state, const Input& input, Frame& frame) {
         if (k >= halos) { hide(frame, halo_first + k); hide(frame, twin_halo_first + k); continue; }
         const i32 size = clamp((state.scale * ((683 + 307 * i32(k)) * (1024 + breath) >> 10)) >> 10, unit / 4, 2 * unit);   // 10, 14.5 and 19 px at unit size
         const i32 halo_shade = shade - 2 - i32(k);                               // a step down, and dimmer outward
-        place(frame, halo_first + k, face_x[0], face_y[0], size, u32(halo_shade < 1 ? 1 : halo_shade), stroke);
-        if (twinned) place(frame, twin_halo_first + k, face_x[1], face_y[1], size, u32(halo_shade < 1 ? 1 : halo_shade), stroke);
+        place(frame, halo_first + k, face_x[0], face_y[0], size, u32(halo_shade < 1 ? 1 : halo_shade), Paint::stroke);
+        if (twinned) place(frame, twin_halo_first + k, face_x[1], face_y[1], size, u32(halo_shade < 1 ? 1 : halo_shade), Paint::stroke);
         else hide(frame, twin_halo_first + k);
     }
 
     // More held notes: more apparitions, each where its own note began.
     for (u32 k = 0; k < 2; ++k) {
-        if (held && input.held_notes >= k + 2) {
+        if (held && notes >= k + 2) {
             const Spot other = spot(place(hash(state.start + (k + 1) * 0x6c078965u), state.circled, orbit, near));
-            place(frame, extra_first + k, other.x, other.y, other.scale, u32(shade > 3 ? shade - 2 : 1), stroke);
+            place(frame, extra_first + k, other.x, other.y, other.scale, u32(shade > 3 ? shade - 2 : 1), Paint::stroke);
         } else hide(frame, extra_first + k);
     }
 
     // The chalk path, brighter while notes are held.
-    place(frame, floor_path, path_x * unit, path_y * unit, 2 * unit, held ? 8 : 6, stroke);
+    place(frame, floor_path, path_x * unit, path_y * unit, 2 * unit, held ? 8 : 6, Paint::stroke);
 
     // No sample: Grains' hint under the apron, the stage playing on above it.
     if (!overview.assigned) hide(frame, hint_cover);
-    else place(frame, hint_cover, 0, 0, unit, 0, fill_and_stroke);
-    place_strip(state, frame, overview, input.shift != 0, !state.drawn || still);
+    else place(frame, hint_cover, 0, 0, unit, 0, Paint::fill_and_stroke);
+    place_strip(state, frame, overview, input.isShiftHeld(), !state.drawn || still);
     state.drawn = 1;
 
 }

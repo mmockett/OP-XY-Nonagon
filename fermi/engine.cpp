@@ -1,5 +1,5 @@
 #include "core.h"
-#include <opxy/q31.hpp>
+#include <opxy/math/Q31.hpp>
 
 // Fermi: each note is a Fermi-Pasta-Ulam-Tsingou chain (chain.h), struck in
 // one mode, and the sound is its modes' energies, voiced. Mode k is a partial

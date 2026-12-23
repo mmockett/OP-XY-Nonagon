@@ -117,7 +117,7 @@ struct Screen {
         for (int k = 0; k < 4; ++k) input.parameters[k] = input.slots[k];
         input.elapsed = static_cast<opxy::i32>(dt * 1024 + 0.5);
         before = frame;
-        fermi::display(state, input, frame);
+        fermi::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         if (!opxy::draw::valid(frame)) {
             explain();
             check(false, "an invalid frame");
@@ -146,7 +146,7 @@ struct Screen {
             const Node& d = frame.nodes[n];
             if (!placement(d.x, d.y, d.scale)) std::printf("  node %u placed at %d, %d scale %d\n", n, d.x, d.y, d.scale);
             if (!rotation_valid(d.cos, d.sin)) std::printf("  node %u turned %d, %d\n", n, d.cos, d.sin);
-            if (d.shade >= fermi::Frame::palette_count || d.paint > fill_and_stroke) std::printf("  node %u paint %u %u\n", n, d.shade, d.paint);
+            if (d.shade >= fermi::Frame::palette_count || d.paint > opxy::draw::Paint::fill_and_stroke) std::printf("  node %u paint %u %u\n", n, d.shade, static_cast<unsigned>(d.paint));
         }
     }
     void dump() {
@@ -160,7 +160,7 @@ struct Screen {
         std::fprintf(out, "],\"nodes\":[");
         for (unsigned n = 0; n < fermi::Frame::node_count; ++n) {
             const opxy::draw::Node& d = frame.nodes[n];
-            std::fprintf(out, "%s[%d,%d,%d,%d,%d,%u,%u]", n ? "," : "", d.x, d.y, d.scale, d.cos, d.sin, d.shade, d.paint);
+            std::fprintf(out, "%s[%d,%d,%d,%d,%d,%u,%u]", n ? "," : "", d.x, d.y, d.scale, d.cos, d.sin, d.shade, static_cast<unsigned>(d.paint));
         }
         std::fprintf(out, "],\"texts\":[");
         for (unsigned t = 0; t < fermi::Frame::text_count; ++t) {
@@ -306,7 +306,7 @@ void captions_fit() {
         fermi::chain::Setup s;
         fermi::chain::configure(s, in.slots);
         char values[8][opxy::draw::header_capacity];
-        fermi::screen::captions(values, s, in);
+        fermi::screen::captions(values, s, opxy::SynthScreenInput{in, false, {}, {}, {}});
         for (int j = 0; j < 8; ++j) {
             const double w = width(values[j], 20);
             ++checked;
@@ -381,13 +381,13 @@ void same_chain() {
     // A frame of exactly 64/44100 x 16 s, so the screen owes whole blocks.
     unsigned blocks = 0;
     s.input.elapsed = 0;
-    fermi::display(s.state, s.input, s.frame);   // the screen sees the note and loads its chain
+    fermi::display(s.state, opxy::SynthScreenInput{s.input, false, {}, {}, {}}, s.frame);   // the screen sees the note and loads its chain
     for (int f = 0; f < 600; ++f) {
         s.input.elapsed = 0;
         for (int k = 0; k < 8; ++k) s.input.slots[k] = parameters[k];
         // 16 blocks: elapsed Q10 x 44100 = 16 x 65536 exactly needs elapsed = 23.78; feed the owed directly.
         s.state.owed += 16u * 65536u;
-        fermi::display(s.state, s.input, s.frame);
+        fermi::display(s.state, opxy::SynthScreenInput{s.input, false, {}, {}, {}}, s.frame);
         for (int b = 0; b < 16; ++b) fermi::render(voice, shared, 1, out, parameters, pitch);
         blocks += 16;
     }
@@ -432,7 +432,7 @@ void captions() {
             fermi::chain::Setup s;
             fermi::chain::configure(s, in.slots);
             char values[8][opxy::draw::header_capacity];
-            fermi::screen::captions(values, s, in);
+            fermi::screen::captions(values, s, opxy::SynthScreenInput{in, false, {}, {}, {}});
             std::printf("%d %d", k, v);
             for (int j = 0; j < 8; ++j) std::printf("\t%s", values[j]);
             std::printf("\n");

@@ -1,8 +1,8 @@
 #include "core.h"
 #include "tables.h"
 #include "wide.h"
-#include <opxy/draw.hpp>
-#include <opxy/q31.hpp>
+#include <opxy/ui/Drawing.hpp>
+#include <opxy/math/Q31.hpp>
 
 // Mach: each note is an object flying past the listener in a straight line at
 // a chosen Mach number. It emits a source signal s(tau) pitched by the key; the

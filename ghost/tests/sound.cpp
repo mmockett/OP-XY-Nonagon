@@ -5,7 +5,7 @@
 #include "header_font.h"
 #include "../captions.h"
 #include <cstdio>
-#include <cstdlib>
+#include <cstring>
 
 namespace {
 using namespace measure;
@@ -58,7 +58,8 @@ double peak_near(const Spectra& s, const std::vector<double>& ch, double hz) {
 }
 }
 
-int main() {
+int main(int argc, char** argv) {
+    const bool report = argc > 1 && !std::strcmp(argv[1], "--report");
     std::vector<double> left, right;
 
     {   // Every preset, with no sample and with one: a held A3 at about
@@ -107,7 +108,7 @@ int main() {
         for (u32 k = 1; k <= 8; ++k) {
             const double side = 10 * std::log10(s.harmonic(s.left, 220, k) / s.harmonic(s.right, 220, k));
             fewest = std::fmin(fewest, k % 2 ? -side : side);
-            if (std::getenv("GHOST_REPORT")) std::printf("  h%u: %+.1f dB left over right\n", k, side);
+            if (report) std::printf("  h%u: %+.1f dB left over right\n", k, side);
         }
         std::printf("split 0.74: each of the first 8 harmonics at least %.1f dB louder in its own ear\n", fewest);
         check(fewest > 10, "split divides the harmonics between the ears");
@@ -310,7 +311,7 @@ int main() {
                 opxy::draw::Input input = {};
                 input.slots[c] = v == 4096 ? 0x7fffffff : i32(v << 19);
                 char values[8][opxy::draw::header_capacity] = {};
-                ghost::captions::fill(input, (v & 1) != 0, values);   // with a sample and without
+                ghost::captions::fill({input, false, {}, {}, {}}, (v & 1) != 0, values);   // with a sample and without
                 const double w = Width::of(values[c], 20);
                 if (w > widest) { widest = w; opxy::draw::copy(which, sizeof which, values[c]); }
             }
@@ -331,7 +332,7 @@ int main() {
                     input.shift = 1;
                     const char* titles[8] = {};
                     char values[8][opxy::draw::header_capacity] = {};
-                    ghost::captions::shift_row(input, pages, o, titles, values);
+                    ghost::captions::shift_row({input, false, {}, {}, {}}, pages, o, titles, values);
                     for (u32 c : {0u, 1u, 3u}) {
                         const double w = Width::of(values[c], 20);
                         if (w > widest) { widest = w; opxy::draw::copy(which, sizeof which, values[c]); }
@@ -344,13 +345,14 @@ int main() {
             input.shift = 1;
             const char* titles[8] = {};
             char values[8][opxy::draw::header_capacity] = {};
-            ghost::captions::shift_row(input, pages, o, titles, values);
+            ghost::captions::shift_row({input, false, {}, {}, {}}, pages, o, titles, values);
             const double w = Width::of(values[2], 20);
             if (w > widest) { widest = w; opxy::draw::copy(which, sizeof which, values[2]); }
         }
         o.gain = 0;
         double widest_title = 0;
-        for (const char* title : ghost::captions::titles) widest_title = std::fmax(widest_title, Width::of(title, 10));
+        for (const auto& control : ghost::params::kTable.entries)
+            widest_title = std::fmax(widest_title, Width::of(control.label, 10));
         for (const char* title : ghost::captions::shift_titles) if (title) widest_title = std::fmax(widest_title, Width::of(title, 10));
         std::printf("captions: the widest value \"%s\" %.1f px (53 allowed), the widest title %.1f px (56)\n", which, widest, widest_title);
         check(widest <= 53 && widest_title <= 56, "every caption fits its column on the device");

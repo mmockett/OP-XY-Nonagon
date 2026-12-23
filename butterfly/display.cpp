@@ -376,16 +376,16 @@ inline void place_wing(Frame& frame, DisplayState& state, u32 side, i32 scale, i
     wing_outline(frame, state, 2 + side, side, 0, state.lit_share >> 3, scale, sweep, 0);
     i32 x, y;
     on_screen(side, -plate::wing_middle * unit, 0, scale, x, y);
-    place(frame, plate::edges + side, x, y, 2 * unit, EDGE, stroke);
+    place(frame, plate::edges + side, x, y, 2 * unit, EDGE, opxy::draw::Paint::stroke);
     // The lit band: brighter, so bolder, as the strike is harder (grey 7 to
     // 13), and a step brighter still as it rings.
     const i32 lit_shade = LIT_LOW + (((LIT_HIGH - LIT_LOW) * state.lit_strike + 16384) >> 15) + ((2 * seen) >> 15);
-    place(frame, plate::edges + 2 + side, x, y, 2 * unit, static_cast<u32>(lit_shade > LIT_MOST ? LIT_MOST : lit_shade), stroke);
+    place(frame, plate::edges + 2 + side, x, y, 2 * unit, static_cast<u32>(lit_shade > LIT_MOST ? LIT_MOST : lit_shade), opxy::draw::Paint::stroke);
     const Turn fore = rotation(side ? sweep : -sweep);
     on_screen(side, plate::pivot_x * unit, 0, scale, x, y);
-    place(frame, plate::veins + 2 * side, x, y, scale >> 5, VEIN, fill_and_stroke);
+    place(frame, plate::veins + 2 * side, x, y, scale >> 5, VEIN, opxy::draw::Paint::fill_and_stroke);
     turn(frame, plate::veins + 2 * side, fore);
-    place(frame, plate::veins + 2 * side + 1, x, y, scale >> 5, VEIN, fill_and_stroke);
+    place(frame, plate::veins + 2 * side + 1, x, y, scale >> 5, VEIN, opxy::draw::Paint::fill_and_stroke);
     for (u32 j = 0; j < plate::eyes_a_wing; ++j) {
         const u32 ring = plate::eyes + side * plate::eyes_a_wing + j;
         if (!state.spot_state[j]) {
@@ -403,7 +403,7 @@ inline void place_wing(Frame& frame, DisplayState& state, u32 side, i32 scale, i
         const i32 lit = mul16(state.spot_light[j] << 1, seen << 1) >> 1;   // Q15
         const u32 shade = static_cast<u32>(RING + ((3 * (lit >> 11)) >> 4));   // 11 to 13
         const i32 size = (state.spot_scale[j] * (scale >> 5)) >> 10;
-        place(frame, ring, x, y, size, shade, stroke);
+        place(frame, ring, x, y, size, shade, opxy::draw::Paint::stroke);
     }
     state.drawn_scale[side] = scale;
     state.drawn_sweep[side] = sweep;
@@ -419,20 +419,20 @@ inline void display_reset(DisplayState& state) {
     state.initialized = 0;
 }
 
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SynthScreenInput& input, Frame& frame) {
     using namespace opxy::draw;
     using namespace screen;
-    const i32* p = input.slots;
-    const bool fresh = !state.initialized || state.track != input.track;
+    const i32* p = input.slots().data();
+    const bool fresh = !state.initialized || state.track != input.track().firmwareIndex();
     const NoteEvents events = state.notes.update(input);
     (void)events;
-    const bool held = input.held_notes <= 128 && input.held_notes != 0;
-    const bool still = input.reduced_motion != 0;
-    const i32 dt = clamp(input.elapsed, 0, 102);
+    const bool held = input.heldNotes().valueOr(opxy::draw::notes_unavailable) <= 128 && input.heldNotes().valueOr(opxy::draw::notes_unavailable) != 0;
+    const bool still = input.reducedMotion() != 0;
+    const i32 dt = clamp(input.elapsed(), 0, 102);
     if (fresh) {
         state.initialized = 1;
-        state.track = input.track;
-        state.serial = input.note_serial;
+        state.track = input.track().firmwareIndex();
+        state.serial = input.noteSerial();
         state.gate = 0;
         state.blocks = 0xffff;
         state.beat = state.beat_site = 0;
@@ -448,14 +448,14 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // The amp envelope, where it is known: the voice beats and rings until
     // the envelope ends the sound, heard at the envelope's level (Q15; all of
     // it without one). Without it, the voice is taken to sound while held.
-    const bool started = input.note_serial != state.serial;
+    const bool started = input.noteSerial() != state.serial;
     const bool follows = nonagon_amp::follow(state.amp, input, started);
     const i32 heard = follows ? nonagon_amp::level(state.amp) : 32768;
     const bool sounds = follows ? nonagon_amp::sounding(state.amp) && heard > 0 : held;
 
     // A new note: the strike.
     if (started) {
-        state.serial = input.note_serial;
+        state.serial = input.noteSerial();
         state.gate = 0;
         state.blocks = 0;
         state.beat = state.beat_site = 0;
@@ -597,7 +597,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         const i32 bx = side ? plate::antenna_x : -plate::antenna_x, by = plate::antenna_y;
         const i32 x = bx - ((((r.cos * bx - r.sin * by) >> 10) * length) >> 10);
         const i32 y = by - ((((r.sin * bx + r.cos * by) >> 10) * length) >> 10);
-        place(frame, plate::antennae + side, (plate::centre_x << 10) + x, (plate::centre_y << 10) + y, length, ANTENNA, stroke);
+        place(frame, plate::antennae + side, (plate::centre_x << 10) + x, (plate::centre_y << 10) + y, length, ANTENNA, opxy::draw::Paint::stroke);
         turn(frame, plate::antennae + side, r);
     }
 

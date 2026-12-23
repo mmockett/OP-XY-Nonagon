@@ -12,10 +12,7 @@
 #include <cstdio>
 #include <cstring>
 
-namespace {
-opxy::draw::SampleOverview overview;
-}
-extern "C" const opxy::draw::SampleOverview* opxy_sample_overview() { return &overview; }
+#include "screen_fixture.h"
 
 namespace {
 using opxy::i32;
@@ -76,18 +73,18 @@ void play(const double* c, u32 notes, int frames, const char* when) {
     input.elapsed = 17;
     for (int k = 0; k < 8; ++k) input.slots[k] = q31(c[k]);
     for (int k = 0; k < 4; ++k) { input.shown[k] = opxy::u8(k); input.parameters[k] = input.slots[k]; }
-    ghost::display(state, input, frame);
+    ghost::display(state, snapshot(input), frame);
     check_frame(when);
     input.note_serial += notes;
     input.held_notes = notes;
     for (int t = 0; t < frames; ++t) {
-        ghost::display(state, input, frame);
+        ghost::display(state, snapshot(input), frame);
         check_frame(when);
     }
     input.note_off_serial += notes;
     input.held_notes = 0;
     for (int t = 0; t < 30; ++t) {
-        ghost::display(state, input, frame);
+        ghost::display(state, snapshot(input), frame);
         check_frame(when);
     }
 }
@@ -118,8 +115,37 @@ u32 next() { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return s
 }
 
 int main() {
+    {   // The inactive page retains its own real-unit captions. Track changes reset the hold.
+        load(false);
+        Input input{};
+        input.reduced_motion = 1;
+        input.elapsed = 17;
+        for (u32 i = 0; i < 8; ++i) input.slots[i] = ghost::params::kTable[i].defaultWord;
+        const char* expected[8] = {"2.1s", "ah", "60%", "7.0s", "0.7Hz", "80%", "76cm", "25%"};
+        ghost::display_reset(state);
+        for (u32 page = 0; page < 2; ++page) {
+            for (u32 i = 0; i < 4; ++i) input.shown[i] = opxy::u8(4 * page + i);
+            ghost::display(state, snapshot(input), frame);
+            for (u32 i = 0; i < 8; ++i) {
+                const u32 slot = (4 * page + i) % 8;
+                const u32 title = i < 4 ? i : i + 4;
+                if (std::strcmp(frame.texts[title].chars, ghost::params::kTable[slot].label) ||
+                    std::strcmp(frame.texts[title + 4].chars, expected[slot]))
+                    fail("default caption", frame.texts[title].chars, 0, slot);
+            }
+        }
+        input.held_notes = input.note_serial = 1;
+        ghost::display(state, snapshot(input), frame);
+        if (!state.start || !state.presence) fail("missing note", "first track", 0, 0);
+        ++input.track;
+        ghost::display(state, snapshot(input), frame);
+        if (state.start || !state.presence) fail("stale note event", "next track", 0, 0);
+        input.held_notes = notes_unavailable;
+        ghost::display(state, snapshot(input), frame);
+        if (state.presence) fail("held note", "unknown note count", 0, 0);
+    }
+
     const double standard[8] = {0.6, 0.6, 0.6, 0.4, 0.2, 0.2, 0.4, 0.5};
-    const char* const names[8] = {"ring", "voice", "split", "trade", "beat", "orbit", "near", "bed"};
     for (int sampled = 0; sampled < 2; ++sampled) {
         load(sampled != 0);
         for (int k = 0; k < 8; ++k)
@@ -128,7 +154,7 @@ int main() {
                 std::memcpy(c, standard, sizeof c);
                 c[k] = v / 127.0;
                 char when[48];
-                std::snprintf(when, sizeof when, "%s at %d%s", names[k], v, sampled ? ", sampled" : "");
+                std::snprintf(when, sizeof when, "%s at %d%s", ghost::params::kTable[k].label, v, sampled ? ", sampled" : "");
                 play(c, 1, 90, when);
             }
         for (int r = 0; r < 300; ++r) {
@@ -181,7 +207,7 @@ int main() {
         input.elapsed = 17;
         for (int k = 0; k < 4; ++k) input.shown[k] = opxy::u8(k);
         input.shift = 1;
-        for (int t = 0; t < 20; ++t) ghost::display(state, input, frame);
+        for (int t = 0; t < 20; ++t) ghost::display(state, snapshot(input), frame);
         // Encoder 3 with Shift is the sample's gain (stockShift "gain", #400), in stock's steps.
         const char* expect[8] = {"start", "window", "gain", "end", "0.60s", "3.00s", "+0", "3.60s"};
         for (u32 t = 0; t < 8; ++t)
@@ -205,7 +231,7 @@ int main() {
         if (!lit || !dark) fail("the columns light the trim", "columns", 0, 0);
         check_hint(true, "Shift");
         for (int k = 0; k < 4; ++k) input.shown[k] = opxy::u8(4 + k);
-        for (int t = 0; t < 20; ++t) ghost::display(state, input, frame);
+        for (int t = 0; t < 20; ++t) ghost::display(state, snapshot(input), frame);
         if (std::strcmp(frame.texts[0].chars, "start") || std::strcmp(frame.texts[2].chars, "gain") || std::strcmp(frame.texts[3].chars, "end") ||
             std::strcmp(frame.texts[6].chars, "+0"))
             fail("page 2's Shift row", frame.texts[2].chars, 0, 0);
@@ -213,7 +239,7 @@ int main() {
         double last = 0;
         for (opxy::i32 g = -30; g <= 20; g += 10) {
             overview.gain = g;
-            for (int t = 0; t < 20; ++t) ghost::display(state, input, frame);
+            for (int t = 0; t < 20; ++t) ghost::display(state, snapshot(input), frame);
             char want[8];
             std::snprintf(want, sizeof want, "%c%d", g < 0 ? '-' : '+', g < 0 ? -g : g);
             if (std::strcmp(frame.texts[6].chars, want)) fail("the gain's caption", frame.texts[6].chars, 0, 0);
@@ -230,23 +256,23 @@ int main() {
         }
         // With no gain known (gain_unavailable), its cell shows nothing.
         overview.gain = opxy::draw::gain_unavailable;
-        for (int t = 0; t < 20; ++t) ghost::display(state, input, frame);
+        for (int t = 0; t < 20; ++t) ghost::display(state, snapshot(input), frame);
         if (frame.texts[2].chars[0] || frame.texts[6].chars[0] || frame.header[2][0]) fail("an unknown gain shows", frame.texts[6].chars, 0, 0);
         overview.gain = 0;
         // With no sample, the strip goes and the hint shows.
         overview.assigned = 0;
-        for (int t = 0; t < 2; ++t) ghost::display(state, input, frame);
+        for (int t = 0; t < 2; ++t) ghost::display(state, snapshot(input), frame);
         for (u32 n = ghost::sample_line; n <= ghost::overlay_cover; ++n)
             if (frame.nodes[n].x != opxy::draw::hidden_x * 1024) fail("the strip without a sample", "shown", 0, 0);
         check_hint(false, "no sample, Shift held");
         overview.assigned = 1;
         // Shift let go: the overlay goes, and only it, the markers' shade and
         // the header change; then nothing does. Its press is as cheap.
-        for (int t = 0; t < 20; ++t) ghost::display(state, input, frame);
+        for (int t = 0; t < 20; ++t) ghost::display(state, snapshot(input), frame);
         static ghost::Frame held;
         held = frame;
         input.shift = 0;
-        ghost::display(state, input, frame);
+        ghost::display(state, snapshot(input), frame);
         check_hint(false, "Shift let go");
         for (u32 n = ghost::header_first + 8; n < ghost::Frame::node_count; ++n)
             if (std::memcmp(&held.nodes[n], &frame.nodes[n], sizeof(Node)) && !(n >= ghost::mark_first && n <= ghost::overlay_cover))
@@ -256,7 +282,7 @@ int main() {
         if (edge > 14) fail("Shift's edge changes more than 14 nodes", "Shift", 0, edge);
         std::printf("Shift's edge: %u nodes change (the overlay's 4, the markers' 2, the header)\n", edge);
         held = frame;
-        ghost::display(state, input, frame);
+        ghost::display(state, snapshot(input), frame);
         if (std::memcmp(&held, &frame, sizeof frame)) fail("the screen changes at rest after Shift", "Shift", 0, 0);
     }
     {   // The columns run from each bin's smallest value to its largest, both
@@ -274,7 +300,7 @@ int main() {
         ghost::display_reset(state);
         input.track = 1;
         input.elapsed = 17;
-        for (int t = 0; t < 3; ++t) ghost::display(state, input, frame);
+        for (int t = 0; t < 3; ++t) ghost::display(state, snapshot(input), frame);
         const auto span = [&](u32 b, double& top, double& bottom) {
             const Node& n = frame.nodes[ghost::sample_line + 1 + b];
             const double h = n.scale / 1024.0 * 32.0;
@@ -290,13 +316,13 @@ int main() {
         if (frame.nodes[ghost::sample_line].x == hidden_x * unit) fail("the centre line", "columns", 0, 0);
         static ghost::Frame was;
         was = frame;
-        ghost::display(state, input, frame);
+        ghost::display(state, snapshot(input), frame);
         if (std::memcmp(&was, &frame, sizeof frame)) fail("the screen changes at rest", "columns", 0, 0);
         overview.gain = 10;
         u32 most = 0, frames_taken = 0;
         for (int t = 0; t < 20; ++t) {
             was = frame;
-            ghost::display(state, input, frame);
+            ghost::display(state, snapshot(input), frame);
             u32 changed = 0;
             for (u32 b = 0; b <= ghost::sample_view::sample_columns; ++b)
                 changed += std::memcmp(&was.nodes[ghost::sample_line + b], &frame.nodes[ghost::sample_line + b], sizeof(Node)) != 0;
@@ -322,20 +348,20 @@ int main() {
             ghost::display_reset(st);
             in.track = 1; in.elapsed = 17; in.amp = amp;
             for (u32 i = 0; i < 4; ++i) in.shown[i] = opxy::u8(i);
-            ghost::display(st, in, fr);
+            ghost::display(st, snapshot(in), fr);
             in.note_serial = 1; in.held_notes = 1;
-            for (u32 f = 0; f < held_frames; ++f) ghost::display(st, in, fr);
+            for (u32 f = 0; f < held_frames; ++f) ghost::display(st, snapshot(in), fr);
             in.held_notes = 0; in.note_off_serial = 1;
         };
         auto presence_after = [&](const opxy::draw::Envelope& amp, u32 held_frames, u32 after_frames) {
             start(amp, held_frames);
-            for (u32 f = 0; f < after_frames; ++f) ghost::display(st, in, fr);
+            for (u32 f = 0; f < after_frames; ++f) ghost::display(st, snapshot(in), fr);
             return st.presence;
         };
         auto gone_after = [&](opxy::i32 release) {   // frames from the release until the figure has gone
             start(opxy::draw::Envelope{0, 0, 0x7fffffff, release}, 60);
             u32 f = 0;
-            for (; f < 60 * 60 && (ghost::display(st, in, fr), st.presence != 0); ++f) {}
+            for (; f < 60 * 60 && (ghost::display(st, snapshot(in), fr), st.presence != 0); ++f) {}
             return f;
         };
         const opxy::i32 unknown = opxy::draw::envelope_unavailable;

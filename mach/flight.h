@@ -1,5 +1,5 @@
 #pragma once
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 
 // The flight, as both the engine and the screen read it from the controls:
 // 32-bit integer arithmetic only, so the display can share it.

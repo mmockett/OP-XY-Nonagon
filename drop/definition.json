@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "drop",
   "name": "Drop",
   "press": "page",
@@ -13,7 +13,10 @@
         "minimum": -100,
         "maximum": 200
       },
-      "display": "ratio"
+      "slot": 0,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     },
     {
       "id": "size",
@@ -24,7 +27,10 @@
         "minimum": 1.2,
         "maximum": 8.4
       },
-      "display": "ratio"
+      "slot": 1,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     },
     {
       "id": "liquid",
@@ -35,7 +41,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 2,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "beat",
@@ -46,7 +54,10 @@
         "minimum": 0.5,
         "maximum": 23
       },
-      "display": "ratio"
+      "slot": 3,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     },
     {
       "id": "groove",
@@ -58,7 +69,10 @@
         "minimum": 0,
         "maximum": 9
       },
-      "display": "ratio"
+      "slot": 4,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     },
     {
       "id": "vapour",
@@ -70,7 +84,10 @@
         "minimum": 20,
         "maximum": 200
       },
-      "display": "ratio"
+      "slot": 5,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     },
     {
       "id": "life",
@@ -82,7 +99,9 @@
         "minimum": 500,
         "maximum": 60000
       },
-      "display": "duration"
+      "slot": 6,
+      "unit": "ms",
+      "caption": "valueWithUnit"
     },
     {
       "id": "crackle",
@@ -94,7 +113,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 7,
+      "unit": "none",
+      "caption": "stock00to99"
     }
   ],
   "presets": {
@@ -194,5 +215,50 @@
       "texts": 16,
       "palette": 16
     }
+  },
+  "savedOrder": {
+    "parameters": [
+      [
+        "heat",
+        false,
+        []
+      ],
+      [
+        "size",
+        false,
+        []
+      ],
+      [
+        "liquid",
+        false,
+        []
+      ],
+      [
+        "beat",
+        false,
+        []
+      ],
+      [
+        "groove",
+        false,
+        []
+      ],
+      [
+        "vapour",
+        false,
+        []
+      ],
+      [
+        "life",
+        false,
+        []
+      ],
+      [
+        "crackle",
+        false,
+        []
+      ]
+    ],
+    "shift": []
   }
 }

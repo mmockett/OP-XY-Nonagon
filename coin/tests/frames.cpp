@@ -129,7 +129,7 @@ void play(const double (&c)[8], bool reduced, const char* name, bool slow = fals
         input.elapsed = t ? 34 : 0;
         if (t == 3) { input.note_serial++; input.held_notes = 1; }
         if (t == 60) input.held_notes = 0;
-        coin::display(state, input, frame);
+        coin::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         char when[96];
         std::snprintf(when, sizeof when, "%s, frame %d", name, t);
         check(frame, when);

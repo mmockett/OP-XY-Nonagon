@@ -2,7 +2,7 @@
 // Ghost's controls and the apparition's path, shared by the engine
 // (sample.cpp) and the screen (display.cpp): integers only, no 64-bit
 // arithmetic, no division by a variable in the sample loop.
-#include <opxy/types.hpp>
+#include <opxy_generated/ghost/parameters.hpp>
 #include "tables.h"
 
 namespace ghost {
@@ -10,7 +10,14 @@ using opxy::i32;
 using opxy::u32;
 
 // The controls, by saved parameter index (definition.json).
-enum Control : unsigned { kRing, kVoice, kSplit, kTrade, kBeat, kOrbit, kNear, kBed };
+constexpr u32 kRing = u32(params::Id::Ring);
+constexpr u32 kVoice = u32(params::Id::Voice);
+constexpr u32 kSplit = u32(params::Id::Split);
+constexpr u32 kTrade = u32(params::Id::Trade);
+constexpr u32 kBeat = u32(params::Id::Beat);
+constexpr u32 kOrbit = u32(params::Id::Orbit);
+constexpr u32 kNear = u32(params::Id::Near);
+constexpr u32 kBed = u32(params::Id::Bed);
 
 // A control as 0..65535.
 inline u32 level(i32 parameter) { return parameter < 0 ? 0u : u32(parameter) >> 15; }

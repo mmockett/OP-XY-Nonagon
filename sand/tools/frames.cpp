@@ -69,10 +69,10 @@ int main(int argc, char** argv) {
                 c[k] = v;
                 start();
                 set(c, k / 4);
-                for (int t = 0; t < 12; ++t) sand::display(state, input, frame);
+                for (int t = 0; t < 12; ++t) sand::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
                 ++input.note_serial;
                 input.held_notes = 1;
-                for (int t = 0; t < 180; ++t) sand::display(state, input, frame);
+                for (int t = 0; t < 180; ++t) sand::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
                 dump();
             }
     } else {
@@ -83,7 +83,7 @@ int main(int argc, char** argv) {
         const int seconds = 16, on[4] = {6, 240, 510, 738}, off[4] = {222, 474, 690, 918};
         start();
         set(c, 0);
-        sand::display(state, input, frame);
+        sand::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         int page = 0;
         for (int t = 0; t < seconds * 60; ++t) {
             for (int n = 0; n < 4; ++n) {
@@ -97,7 +97,7 @@ int main(int argc, char** argv) {
             if (t >= 708 && t < 780) c[6] = 0.8 * (t - 708) / 72.0;          // Tilt to 8 degrees
             if (t >= 912) c[6] = t < 950 ? 0.8 * (950 - t) / 38.0 : 0;       // and back
             set(c, page);
-            sand::display(state, input, frame);
+            sand::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             if (t % 3 == 0) dump();
         }
     }

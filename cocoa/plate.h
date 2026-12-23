@@ -1,6 +1,6 @@
 #pragma once
 // Written by tools/make_panel.py: edit that and run it again.
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 
 namespace cocoa {
 namespace plate {

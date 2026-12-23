@@ -13,7 +13,7 @@ using opxy::i32;
 using opxy::u32;
 typedef std::complex<double> cx;
 const double fs = 44100;
-const char* const names[8] = {"ring", "voice", "split", "trade", "beat", "orbit", "near", "bed"};
+constexpr double pi = 3.14159265358979323846;
 
 struct Preset { const char* name; double values[8]; };
 // definition.json's presets, in its order.
@@ -40,19 +40,19 @@ inline const std::vector<i16>& voice_recording() {
     double phase = 0, low = 0, band = 0, low2 = 0, band2 = 0;
     for (u32 i = 0; i < n; ++i) {
         const double t = i / fs;
-        const double f0 = 180 + 25 * std::sin(2 * M_PI * 0.3 * t) + 10 * std::sin(2 * M_PI * 1.7 * t);
+        const double f0 = 180 + 25 * std::sin(2 * pi * 0.3 * t) + 10 * std::sin(2 * pi * 1.7 * t);
         phase += f0 / fs;
         phase -= std::floor(phase);
         seed = seed * 1664525u + 1013904223u;
         const double noise = (seed >> 8) / 8388608.0 - 1;
-        const double pulse = std::pow(std::fmax(0.0, std::sin(2 * M_PI * phase)), 3) - 0.2;
+        const double pulse = std::pow(std::fmax(0.0, std::sin(2 * pi * phase)), 3) - 0.2;
         const double x = 0.6 * pulse + 0.25 * noise;
         // Two formants drifting between "ah" and "oh".
-        const double f1 = 600 + 150 * std::sin(2 * M_PI * 0.21 * t), f2 = 1000 + 150 * std::sin(2 * M_PI * 0.13 * t);
-        const double a1 = 2 * std::sin(M_PI * f1 / fs), a2 = 2 * std::sin(M_PI * f2 / fs);
+        const double f1 = 600 + 150 * std::sin(2 * pi * 0.21 * t), f2 = 1000 + 150 * std::sin(2 * pi * 0.13 * t);
+        const double a1 = 2 * std::sin(pi * f1 / fs), a2 = 2 * std::sin(pi * f2 / fs);
         low += a1 * band; band += a1 * (x - low - 0.15 * band);
         low2 += a2 * band2; band2 += a2 * (x - low2 - 0.15 * band2);
-        const double env = 0.6 + 0.4 * std::sin(2 * M_PI * 0.5 * t);
+        const double env = 0.6 + 0.4 * std::sin(2 * pi * 0.5 * t);
         pcm[i] = i16(std::lround(std::fmax(-1.0, std::fmin(1.0, 0.12 * (band + 0.7 * band2) * env)) * 32767));
     }
     return pcm;
@@ -108,7 +108,7 @@ void fft(std::vector<cx>& a) {
         if (i < j) std::swap(a[i], a[j]);
     }
     for (size_t len = 2; len <= n; len <<= 1) {
-        const cx step = std::polar(1.0, -2 * M_PI / double(len));
+        const cx step = std::polar(1.0, -2 * pi / double(len));
         for (size_t i = 0; i < n; i += len) {
             cx w = 1;
             for (size_t k = 0; k < len / 2; ++k, w *= step) {
@@ -131,7 +131,7 @@ struct Spectra {
         std::vector<cx> a(n), b(n);
         for (size_t start = from; start + n <= l.size(); start += n / 2) {
             for (size_t i = 0; i < n; ++i) {
-                const double h = 0.5 - 0.5 * std::cos(2 * M_PI * i / n);
+                const double h = 0.5 - 0.5 * std::cos(2 * pi * i / n);
                 a[i] = l[start + i] * h;
                 b[i] = r[start + i] * h;
             }
@@ -161,7 +161,7 @@ struct Spectra {
     double phase(double lo, double hi) const {
         cx c = 0;
         for (size_t k = bin(lo); k <= bin(hi) && k < cross.size(); ++k) c += cross[k];
-        return std::arg(c) * 180 / M_PI;
+        return std::arg(c) * 180 / pi;
     }
     // The power within 1.5% of each harmonic of f0 up to `top`, by harmonic.
     double harmonic(const std::vector<double>& s, double f0, u32 k) const { return sum(s, k * f0 * 0.985, k * f0 * 1.015); }

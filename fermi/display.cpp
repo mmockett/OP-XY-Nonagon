@@ -84,7 +84,7 @@ inline u32 put_turned(Frame& frame, u32 n, i32 x, i32 y, i32 scale, i32 c, i32 s
     turn(frame, n, t);
     return 1;
 }
-inline u32 conceal(Frame& frame, u32 n) { return put(frame, n, hidden_x * unit, hidden_y * unit, unit, 0, keep); }
+inline u32 conceal(Frame& frame, u32 n) { return put(frame, n, hidden_x * unit, hidden_y * unit, unit, 0, opxy::draw::Paint::keep); }
 
 // Captions, in the controls' units.
 inline void put_number(char* out, u32 hundredths, const char* unit_text) {
@@ -115,7 +115,7 @@ inline u32 hundredths_of(i32 l) {
     if (l < 7 * 4096) return ((chain::exp2_q24(l) >> 8) * 100u + 32768) >> 16;   // under 128
     return ((chain::exp2_q24(l - 10 * 4096) >> 7) * 100u) >> 7;                  // the value x 2^14
 }
-inline void captions(char (&values)[8][header_capacity], const chain::Setup& s, const Input& input) {
+inline void captions(char (&values)[8][header_capacity], const chain::Setup& s, const opxy::SynthScreenInput& input) {
     using chain::amount;
     // Energy: the chain's energy in the classic units of the 1955 runs, a
     // quadratic chain with alpha = 1/4 or a cubic one with beta = 1:
@@ -162,7 +162,7 @@ inline void captions(char (&values)[8][header_capacity], const chain::Setup& s, 
         copy(values[chain::SPRINGS], header_capacity, t);
     }
     // Time: the breathing period, in seconds.
-    put_number(values[chain::TIME], hundredths_of(chain::period_seconds_log2(s, amount(input.slots[chain::TIME]))), "s");
+    put_number(values[chain::TIME], hundredths_of(chain::period_seconds_log2(s, amount(input.slots()[chain::TIME]))), "s");
     // Dispersion: how far the highest voiced partial sits from harmonic, in cents.
     {
         const u32 count = s.n < chain::voiced ? s.n : chain::voiced;
@@ -188,7 +188,7 @@ inline void captions(char (&values)[8][header_capacity], const chain::Setup& s, 
     }
     // Damping: off, or the time to fall 60 dB.
     {
-        const i32 d = amount(input.slots[chain::DAMPING]);
+        const i32 d = amount(input.slots()[chain::DAMPING]);
         if (!d) copy(values[chain::DAMPING], header_capacity, "off");
         else put_number(values[chain::DAMPING], hundredths_of(20098 - ((20098 * d) >> 15)), "s");
     }
@@ -320,16 +320,16 @@ inline void display_reset(DisplayState& state) {
     nonagon_amp::reset(state.amp);
 }
 
-inline void display(DisplayState& st, const opxy::draw::Input& input, Frame& frame) {
+inline void display(DisplayState& st, const opxy::SynthScreenInput& input, Frame& frame) {
     using namespace opxy::draw;
     using namespace screen;
     chain::Setup s;
-    chain::configure(s, input.slots);
+    chain::configure(s, input.slots().data());
     st.notes.update(input);
-    const bool held = input.held_notes != 0 && input.held_notes <= 128;
-    const bool fresh = !st.initialized || st.track != input.track;
-    const bool snap = fresh || input.reduced_motion;
-    const i32 dt = clamp(input.elapsed, 0, 256);
+    const bool held = input.heldNotes().valueOr(opxy::draw::notes_unavailable) != 0 && input.heldNotes().valueOr(opxy::draw::notes_unavailable) <= 128;
+    const bool fresh = !st.initialized || st.track != input.track().firmwareIndex();
+    const bool snap = fresh || input.reducedMotion();
+    const i32 dt = clamp(input.elapsed(), 0, 256);
     if (fresh) {
         for (u32 n = 0; n < Frame::node_count; ++n) conceal(frame, n);
         // The chain's outlines start flat (and hidden), each point distinct.
@@ -345,20 +345,20 @@ inline void display(DisplayState& st, const opxy::draw::Input& input, Frame& fra
         load(st, s);
         st.running = 0;
         st.linger = 0;
-        st.serial = input.note_serial;
+        st.serial = input.noteSerial();
         st.initialized = 1;
-        st.track = input.track;
+        st.track = input.track().firmwareIndex();
         nonagon_amp::reset(st.amp);
     }
     // With the amp envelope known, the chain runs until the envelope ends
     // the sound and is drawn at the envelope's level; without it, it runs
     // while keys are held and lingers after.
-    const bool follows = nonagon_amp::follow(st.amp, input, input.note_serial != st.serial);
+    const bool follows = nonagon_amp::follow(st.amp, input, input.noteSerial() != st.serial);
     const i32 heard = follows ? nonagon_amp::level_steps(st.amp, steps) : steps;
     // A note releases the chain; a new number of masses or struck mode
     // restrings it, as it does each voice's.
-    if (input.note_serial != st.serial) {
-        st.serial = input.note_serial;
+    if (input.noteSerial() != st.serial) {
+        st.serial = input.noteSerial();
         load(st, s);
         st.running = 1;
         st.linger = linger;
@@ -431,13 +431,13 @@ inline void display(DisplayState& st, const opxy::draw::Input& input, Frame& fra
     }
 
     // The parts the other controls turn, eased.
-    st.slide = ease(st.slide, (plate::fast << 8) + (((plate::slow - plate::fast) * chain::amount(input.slots[chain::TIME])) >> 7), left);
-    st.swing = ease(st.swing, st.running && !input.reduced_motion ? (30 << 8) * heard / steps : 0, left);
+    st.slide = ease(st.slide, (plate::fast << 8) + (((plate::slow - plate::fast) * chain::amount(input.slots()[chain::TIME])) >> 7), left);
+    st.swing = ease(st.swing, st.running && !input.reducedMotion() ? (30 << 8) * heard / steps : 0, left);
     {
         // The felt: its pad's foot lowered by damping from 34 px above the
         // top of the chain as energy draws it back to 4 px above it, its top
         // kept 14 px under the header, the lever turned to put it there.
-        const i32 damping = chain::amount(input.slots[chain::DAMPING]);
+        const i32 damping = chain::amount(input.slots()[chain::DAMPING]);
         i32 top = plate::row_y * unit - (st.reach << 2) - 34 * unit + ((30 * unit * damping) >> 15) - plate::pad * unit;
         top = top < 52 * unit ? 52 * unit : top;
         const i32 sine_q14 = ((top - plate::pivot_y * unit) << 4) / plate::lever;
@@ -452,21 +452,21 @@ inline void display(DisplayState& st, const opxy::draw::Input& input, Frame& fra
     // The stands, the plank's halves, the pendulum and the damper, where the
     // chain's span puts them.
     const i32 left_stand = l.hook_left - plate::stand_out * unit, right_stand = l.hook_right + plate::stand_out * unit;
-    spent += put(frame, node::plank_left, l.hook_left - plate::plank_out * unit, plate::plank_y * unit, unit, shade::plank, fill_and_stroke);
-    spent += put(frame, node::plank_right, l.hook_right + plate::plank_out * unit, plate::plank_y * unit, unit, shade::plank, fill_and_stroke);
-    spent += put(frame, node::stand_left, left_stand, plate::row_y * unit, unit, shade::stand, fill_and_stroke);
-    spent += put(frame, node::stand_right, right_stand, plate::row_y * unit, unit, shade::stand, fill_and_stroke);
+    spent += put(frame, node::plank_left, l.hook_left - plate::plank_out * unit, plate::plank_y * unit, unit, shade::plank, opxy::draw::Paint::fill_and_stroke);
+    spent += put(frame, node::plank_right, l.hook_right + plate::plank_out * unit, plate::plank_y * unit, unit, shade::plank, opxy::draw::Paint::fill_and_stroke);
+    spent += put(frame, node::stand_left, left_stand, plate::row_y * unit, unit, shade::stand, opxy::draw::Paint::fill_and_stroke);
+    spent += put(frame, node::stand_right, right_stand, plate::row_y * unit, unit, shade::stand, opxy::draw::Paint::fill_and_stroke);
     {
         // The regulator: its rod on the knife edge, the bob slid along it.
         const i32 sway = ((st.swing >> 8) * rotated(st.phase).cos) >> 10;   // tenths
         const Turn t = rotated(normal(sway));
         const i32 along = st.slide << 2;   // Q10 px
         const i32 px = l.hook_right + plate::pendulum_out * unit, py = plate::pendulum_y * unit;
-        spent += put_turned(frame, node::rod, px, py, unit, t.cos, t.sin, shade::rod, stroke);
+        spent += put_turned(frame, node::rod, px, py, unit, t.cos, t.sin, shade::rod, opxy::draw::Paint::stroke);
         spent += put_turned(frame, node::regulator, px - ((t.sin * along) >> 10), py + ((t.cos * along) >> 10), unit, t.cos, t.sin,
-                            shade::regulator, fill_and_stroke);
+                            shade::regulator, opxy::draw::Paint::fill_and_stroke);
     }
-    spent += put_angle(frame, node::damper, left_stand, plate::pivot_y * unit, unit, st.damper >> 4, shade::damper, fill_and_stroke);
+    spent += put_angle(frame, node::damper, left_stand, plate::pivot_y * unit, unit, st.damper >> 4, shade::damper, opxy::draw::Paint::fill_and_stroke);
 
     const i32 spacing = l.spacing;
     (void)spent;
@@ -601,11 +601,11 @@ inline void display(DisplayState& st, const opxy::draw::Input& input, Frame& fra
             st.keys[q] = st.keys[q] + 1 ? st.keys[q] + 1 : 1;
             path.key = st.keys[q];
         }
-        put(frame, node::chain + q, cx, cy, unit, shade::chain, stroke);
+        put(frame, node::chain + q, cx, cy, unit, shade::chain, opxy::draw::Paint::stroke);
     }
 
     // The seed's pin, its point on the bob's crown, lifted 4 px while the chain runs.
     if (!most) conceal(frame, node::pin);
-    else put(frame, node::pin, bob_x(most - 1), bob_y(most - 1) - radius - (st.lift << 2), unit, shade::pin, stroke);
+    else put(frame, node::pin, bob_x(most - 1), bob_y(most - 1) - radius - (st.lift << 2), unit, shade::pin, opxy::draw::Paint::stroke);
 }
 }

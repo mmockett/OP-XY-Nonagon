@@ -102,9 +102,9 @@ inline void put(Frame& frame, u32 n, i32 x, i32 y, i32 scale, u32 grey, Paint pa
         return;
     place(frame, n, x, y, scale, grey, paint);
 }
-inline void conceal(Frame& frame, u32 n) { put(frame, n, hidden_x * unit, hidden_y * unit, unit, 0, keep); }
+inline void conceal(Frame& frame, u32 n) { put(frame, n, hidden_x * unit, hidden_y * unit, unit, 0, opxy::draw::Paint::keep); }
 // Places a node when it has moved half a pixel, rescaled 1/64 or changed shade.
-inline void nudge(Frame& frame, u32 n, i32 x, i32 y, i32 scale, u32 grey, Paint paint = stroke) {
+inline void nudge(Frame& frame, u32 n, i32 x, i32 y, i32 scale, u32 grey, Paint paint = opxy::draw::Paint::stroke) {
     const Node& d = frame.nodes[n];
     if (d.shade == grey && d.paint == paint && d.cos == unit && magnitude(d.x - x) < 512 && magnitude(d.y - y) < 512 &&
         magnitude(d.scale - scale) < 16) return;
@@ -234,36 +234,36 @@ inline void display_reset(DisplayState& state) {
     state.initialized = 0;   // the next frame snaps everything into place
 }
 
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SynthScreenInput& input, Frame& frame) {
     using namespace opxy::draw;
     using namespace screen;
-    const physics::Plate p = physics::plate(input.slots);
+    const physics::Plate p = physics::plate(input.slots().data());
 
     // The header.
     const char* const titles[8] = {"Heat", "Size", "Liquid", "Beat", "Groove", "Vapour", "Life", "Crackle"};
     char values[8][header_capacity];
-    captions(p, input.slots, values);
+    captions(p, input.slots().data(), values);
     const opxy::u8 pages[2][4] = {{0, 1, 2, 3}, {4, 5, 6, 7}};
     page_header(state.header, input, frame, titles, values, node::header, pages);
 
     // Time.
     state.notes.update(input);
-    const bool fresh = !state.initialized || state.track != input.track;
-    const bool reduced = input.reduced_motion != 0;
-    const i32 dt = fresh ? 0 : clamp(input.elapsed, 0, 102);   // motion eases on at most 0.1 s a frame
+    const bool fresh = !state.initialized || state.track != input.track().firmwareIndex();
+    const bool reduced = input.reducedMotion() != 0;
+    const i32 dt = fresh ? 0 : clamp(input.elapsed(), 0, 102);   // motion eases on at most 0.1 s a frame
     // With the amp envelope known, a drop sounds until the envelope ends it,
     // as loud as its level; without it, while keys are held.
-    const bool started = !fresh && input.note_serial != state.serial;
+    const bool started = !fresh && input.noteSerial() != state.serial;
     const i32 was = nonagon_amp::level(state.amp);   // the last frame's level, Q15
     const bool follows = nonagon_amp::follow(state.amp, input, started);
     const i32 heard = follows ? nonagon_amp::level(state.amp) : 32768;   // Q15
-    const bool fading = follows && input.held_notes == 0 && heard < was;   // the release, to its end
+    const bool fading = follows && input.heldNotes().valueOr(opxy::draw::notes_unavailable) == 0 && heard < was;   // the release, to its end
     const bool held = follows ? nonagon_amp::sounding(state.amp) && heard > 0
-                              : input.held_notes != 0 && input.held_notes <= 128;
+                              : input.heldNotes().valueOr(opxy::draw::notes_unavailable) != 0 && input.heldNotes().valueOr(opxy::draw::notes_unavailable) <= 128;
     if (fresh) {
         state.initialized = 1;
-        state.track = input.track;
-        state.serial = input.note_serial;
+        state.track = input.track().firmwareIndex();
+        state.serial = input.noteSerial();
         state.count = 0;
         state.owed = 0;
         state.dice = 0x2545f491u;
@@ -279,9 +279,9 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     }
 
     // Notes land drops: in a free place, or in the oldest drop's.
-    u32 landing = fresh ? 0 : input.note_serial - state.serial;
+    u32 landing = fresh ? 0 : input.noteSerial() - state.serial;
     if (landing > scene::most) landing = scene::most;
-    state.serial = input.note_serial;
+    state.serial = input.noteSerial();
     for (u32 n = 0; n < landing; ++n) {
         u32 slot = scene::most;
         for (u32 k = 0; k < scene::most && slot == scene::most; ++k)
@@ -303,7 +303,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // Their lives, a block of 64 samples at a time, as the voices step them.
     // They catch up a second a frame, so a slow screen keeps time with the
     // voices; motion eases on the frame's time, at most 0.1 s.
-    state.owed += (fresh ? 0 : clamp(input.elapsed, 0, 1024)) * 689;
+    state.owed += (fresh ? 0 : clamp(input.elapsed(), 0, 1024)) * 689;
     const i32 blocks = state.owed >> 10;
     state.owed &= 1023;
     for (u32 k = 0; k < scene::most; ++k) {
@@ -335,7 +335,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     const i32 vapour = 205 + (p.vapour * 9011 >> 15);                              // the gap, 0.2 to 9 mm Q10: exaggerated
     // How deep the stars' lobes are drawn: slow beats are big, slow
     // oscillations, the papers' 23 Hz a tremor (Q10, 1.5 to 0.6).
-    const i32 swing = 1536 - static_cast<i32>(physics::q16(input.slots[BEAT]) * 922u >> 16);
+    const i32 swing = 1536 - static_cast<i32>(physics::q16(input.slots()[BEAT]) * 922u >> 16);
     // How fast a drop of this size evaporates, as its steam: a tall billowing
     // plume living half a second, smaller to 15 s, none past (Q10, 0 to 1 from 0.5 to 64 s).
     const i32 slow = clamp((physics::float_life(p, p.size) + octave) / 7 >> 6, 0, unit);
@@ -405,14 +405,14 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
                 points[i].y = -((py * squash >> 10) + (top * scene::cos_e >> 10));
             }
             outline(frame, rim, points, d.key, fresh);
-            put(frame, rim, x, y, unit, 15, stroke);
+            put(frame, rim, x, y, unit, 15, opxy::draw::Paint::stroke);
             const i32 gap = mm_px(vapour + lift) * scene::cos_e >> 10;
             const i32 size = clamp(radius / scene::ring, 16, 2 * unit);
             // It flashes as the vapour vents, while the sound is a quarter loud or more.
             if (size >= 430) nudge(frame, under, x, y - gap, size, d.flash && heard >= 8192 ? 15 : 10);
             else conceal(frame, under);   // too small to draw cleanly
             // Its shadow stays on the iron, a dark footprint the vapour lifts it off.
-            nudge(frame, node::shadow + k, x, y, size, 2, fill_and_stroke);
+            nudge(frame, node::shadow + k, x, y, size, 2, opxy::draw::Paint::fill_and_stroke);
             // Its steam, from its top, swaying as it billows.
             if (plume) {
                 const i32 sway = reduced ? 0 : 40 * sine(static_cast<i32>(dr.age * 3600u / 1033u % 3600u)) >> 10;   // tenths of a degree
@@ -420,8 +420,8 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
                 const Node& was = frame.nodes[node::steam + k];
                 const Turn tilt = {sine(sway + 900), sine(sway)};
                 if (magnitude(was.x - sx) >= 512 || magnitude(was.y - sy) >= 512 || magnitude(was.scale - plume) >= 16 ||
-                    was.sin != tilt.sin || was.paint != stroke) {
-                    place(frame, node::steam + k, sx, sy, plume, static_cast<u32>(slow < 360 ? 12 : 9), stroke);
+                    was.sin != tilt.sin || was.paint != opxy::draw::Paint::stroke) {
+                    place(frame, node::steam + k, sx, sy, plume, static_cast<u32>(slow < 360 ? 12 : 9), opxy::draw::Paint::stroke);
                     if (rotation_valid(tilt.cos, tilt.sin)) turn(frame, node::steam + k, tilt);
                 }
             } else {
@@ -440,7 +440,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
                 points[i].y = -((r * sine(t) >> 10) * scene::sin_e >> 10) - (mm_px(307) * scene::cos_e >> 10);
             }
             outline(frame, rim, points, d.key, fresh);
-            put(frame, rim, x, y, unit, 15, stroke);
+            put(frame, rim, x, y, unit, 15, opxy::draw::Paint::stroke);
             conceal(frame, under);
             conceal(frame, node::steam + k);
             conceal(frame, node::shadow + k);
@@ -469,7 +469,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         const i32 r = (spread * (1075 + (t * 920 >> 10)) >> 10) + 2 * unit;
         const i32 rise = 4 * (t * (1024 - t) >> 10) * 9;
         put(frame, n, x + (r * sine(a + 900) >> 10), y - ((r * sine(a) >> 10) * scene::sin_e >> 10) - rise, unit,
-            static_cast<u32>(12 - (t * 6 >> 10)), stroke);
+            static_cast<u32>(12 - (t * 6 >> 10)), opxy::draw::Paint::stroke);
     }
 
     // Sparks: a floating drop's brief contacts, as often as they crackle (to
@@ -508,7 +508,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         const i32 ex = r * sine(a + 900) >> 10, ey = -((r * sine(a) >> 10) * scene::sin_e >> 10);
         const Node& was = frame.nodes[n];
         if (was.x == x + ex && was.y == y + ey && was.shade == 13) continue;
-        place(frame, n, x + ex, y + ey, unit, 13, stroke);
+        place(frame, n, x + ex, y + ey, unit, 13, opxy::draw::Paint::stroke);
         // Turned outward, along the screen's direction from the drop's centre.
         turn(frame, n, along_of(ex, ey));
     }
@@ -519,7 +519,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         const i32 x = scene::cx * unit + (X * scene::scale >> 10);
         const i32 y = scene::cy * unit - ((Y * scene::sin_e >> 10) * scene::scale >> 10);
         const i32 scale = clamp(drop_px(p.size + p.lobe) / scene::ring, 16, 2 * unit);
-        if (fresh) place(frame, node::stain, x, y, scale, 6, stroke);
+        if (fresh) place(frame, node::stain, x, y, scale, 6, opxy::draw::Paint::stroke);
         else nudge(frame, node::stain, x, y, scale, 6);
     }
     // Spatter dried on the iron round the landing places, there with no note
@@ -527,12 +527,12 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     {
         const u32 dried = static_cast<u32>(p.crackle * 12 + 16384) >> 15;
         for (u32 j = 0; j < node::marks; ++j) {
-            if (j < dried) put(frame, node::mark + j, 0, 0, unit, static_cast<u32>(6 + (p.crackle * 4 >> 15)), fill_and_stroke);
+            if (j < dried) put(frame, node::mark + j, 0, 0, unit, static_cast<u32>(6 + (p.crackle * 4 >> 15)), opxy::draw::Paint::fill_and_stroke);
             else conceal(frame, node::mark + j);
         }
     }
     // The ratchet's teeth, as deep as the groove.
-    if (p.groove > 300) put(frame, node::teeth, 0, 0, unit, static_cast<u32>(5 + (p.groove * 5 >> 15)), stroke);
+    if (p.groove > 300) put(frame, node::teeth, 0, 0, unit, static_cast<u32>(5 + (p.groove * 5 >> 15)), opxy::draw::Paint::stroke);
     else conceal(frame, node::teeth);
     // The heat: rings tempered into the iron round the burner, one more for
     // each 75 degrees over 100 C, the inner first, glowing brighter as it
@@ -542,8 +542,8 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     const i32 cold = p.heat >= 0 ? 0 : 1 + (-p.heat) / 500;
     for (u32 j = 0; j < node::heats; ++j) {
         const u32 n = node::heat + j;
-        if (static_cast<i32>(j) < hot) put(frame, n, 0, 0, unit, static_cast<u32>(clamp(8 + (p.heat - 1500) / 600 - static_cast<i32>(j), 6, 13)), stroke);
-        else if (static_cast<i32>(j) < cold) put(frame, n, 0, 0, unit, 13 - j, stroke);
+        if (static_cast<i32>(j) < hot) put(frame, n, 0, 0, unit, static_cast<u32>(clamp(8 + (p.heat - 1500) / 600 - static_cast<i32>(j), 6, 13)), opxy::draw::Paint::stroke);
+        else if (static_cast<i32>(j) < cold) put(frame, n, 0, 0, unit, 13 - j, opxy::draw::Paint::stroke);
         else conceal(frame, n);
     }
 }

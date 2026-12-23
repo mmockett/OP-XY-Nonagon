@@ -56,9 +56,9 @@ Result play(const double* c, int hold, const char* name) {
     prepare(input, c);
     std::memset(&frame, 0, sizeof frame);
     coin::display_reset(state);
-    coin::display(state, input, frame);
+    coin::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     input.elapsed = 17;
-    for (int t = 0; t < 6; ++t) coin::display(state, input, frame);
+    for (int t = 0; t < 6; ++t) coin::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     input.note_serial++;
     input.held_notes = 1;
     Result r = {0, 0, 0, 0};
@@ -67,7 +67,7 @@ Result play(const double* c, int hold, const char* name) {
     for (int t = 0; t < 480; ++t) {
         if (t == hold) input.held_notes = 0;
         last = frame;
-        coin::display(state, input, frame);
+        coin::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         if (!valid(frame)) { std::printf("FAIL %s, frame %d: not valid\n", name, t); ++failures; return r; }
         stay_on_stage(name, t);
         int changed = 0, outlines = 0;
@@ -84,11 +84,11 @@ Result play(const double* c, int hold, const char* name) {
         if (outlines > r.reloaded) r.reloaded = outlines;
     }
     // At rest: a spin's end, and the ripples' fade after it, can take a while.
-    for (int t = 0; t < 7200 && state.disk[0].rolling; ++t) coin::display(state, input, frame);
-    for (int t = 0; t < 720; ++t) coin::display(state, input, frame);
+    for (int t = 0; t < 7200 && state.disk[0].rolling; ++t) coin::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
+    for (int t = 0; t < 720; ++t) coin::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     last = frame;
     for (int t = 0; t < 60 && !state.disk[0].rolling; ++t) {
-        coin::display(state, input, frame);
+        coin::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         for (unsigned i = 0; i < coin::Frame::node_count; ++i)
             if (!same(frame.nodes[i], last.nodes[i])) ++r.rest;
         last = frame;
@@ -145,7 +145,7 @@ int main() {
         for (int v = 0; v < 128; v += 8) {
             input.slots[k] = q31(v / 127.0);
             input.elapsed = 17;
-            for (int t = 0; t < 20; ++t) coin::display(state, input, frame);
+            for (int t = 0; t < 20; ++t) coin::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             if (v) {
                 bool any = false;
                 for (unsigned i = 12; i < coin::Frame::node_count; ++i) any = any || !same(frame.nodes[i], last.nodes[i]);

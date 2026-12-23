@@ -118,7 +118,7 @@ Result run(const char* scenario, double fps, int every, bool quiet) {
         input.elapsed = n ? tick : 0;
         for (unsigned i = 0; i < 8; ++i) input.slots[i] = q31(controls[i]);
         for (unsigned i = 0; i < 4; ++i) input.parameters[i] = input.slots[i];
-        display(state, input, frame);
+        display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         if (!opxy::draw::valid(frame)) {
             std::printf("FAIL invalid frame in %s at %.3f s\n", scenario, t);
             return Result{0, 0, 0, false};
@@ -176,7 +176,7 @@ void controls_sheet() {
                 input.elapsed = n ? tick : 0;
                 for (unsigned i = 0; i < 8; ++i) input.slots[i] = q31(controls[i]);
                 for (unsigned i = 0; i < 4; ++i) input.parameters[i] = input.slots[i];
-                display(state, input, frame);
+                display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             }
             dump(frame, c + v / 4.0);
         }

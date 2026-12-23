@@ -5,7 +5,7 @@
 // when the ears fuse it; the right resonator can be detuned to beat against
 // the left; and a model of the head places the note round the listener.
 #include "core.h"
-#include <opxy/q31.hpp>
+#include <opxy/math/Q31.hpp>
 
 namespace ghost {
 namespace {
@@ -393,9 +393,15 @@ void render_sample(Voice& voice, const opxy::SampleBlock& block) {
         own->zero_from = line_length;   // the lines cleared as they are needed (clean)
         voice.write = 0;
     }
-    const i32* p = block.parameters;
-    const u32 ring = level(p[kRing]), sung = level(p[kVoice]), split = level(p[kSplit]), trade = level(p[kTrade]);
-    const u32 beat = level(p[kBeat]), orbit = level(p[kOrbit]), near = level(p[kNear]), bed = level(p[kBed]);
+    const params::Values p{block.parameters};
+    const u32 ring = level(p.ring().toQ31());
+    const u32 sung = level(p.voice().toQ31());
+    const u32 split = level(p.split().toQ31());
+    const u32 trade = level(p.trade().toQ31());
+    const u32 beat = level(p.beat().toQ31());
+    const u32 orbit = level(p.orbit().toQ31());
+    const u32 near = level(p.near().toQ31());
+    const u32 bed = level(p.bed().toQ31());
 
     // The note, with this voice's own few cents, folded into the lines' reach.
     u32 increment = block.pitch[0];

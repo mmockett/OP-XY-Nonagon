@@ -209,7 +209,7 @@ int main() {
                 input.elapsed = 17;
                 frame = recur::Frame();
                 recur::display_reset(state);
-                for (u32 f = 0; f < 30; ++f, ++frames) recur::display(state, input, frame);
+                for (u32 f = 0; f < 30; ++f, ++frames) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
                 char where[64];
                 std::snprintf(where, sizeof where, "map %u, control %u at %u%%", map, c, v * 25);
                 if (!outlines_ok(frame, where)) break;
@@ -222,7 +222,7 @@ int main() {
         overview.assigned = 0;
         frame = recur::Frame();
         recur::display_reset(state);
-        for (u32 f = 0; f < 5; ++f, ++frames) recur::display(state, input, frame);
+        for (u32 f = 0; f < 5; ++f, ++frames) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
         outlines_ok(frame, "with no sample");
         if (!opxy::draw::valid(frame)) { std::printf("FAIL: a frame with no sample is invalid\n"); ++failures; }
         overview.assigned = 1;
@@ -241,7 +241,7 @@ int main() {
             recur::display_reset(state);
             const u32 bits = 1 + g;
             for (u32 f = 0; f < 30; ++f, ++frames) {
-                recur::display(state, input, frame);
+                recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
                 invalid += !opxy::draw::valid(frame);
             }
             double w = check_frame(frame, map, bits, "at rest");
@@ -251,7 +251,7 @@ int main() {
             input.held_notes = 1;
             const u32 period = recur::period(map, bits);
             for (u32 f = 0; f < period * 8 + 60; ++f, ++frames) {
-                recur::display(state, input, frame);
+                recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
                 invalid += !opxy::draw::valid(frame);
                 w = check_frame(frame, map, bits, "in a scramble");
                 worst = w > worst ? w : worst;
@@ -279,7 +279,7 @@ int main() {
                             overview.frames = overview.end = length;
                             for (u32 v = 0; v <= 100; ++v) {
                                 input.slots[c] = at(v / 100.0);
-                                recur::display(state, input, frame);
+                                recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
                                 ++frames;
                                 collect_captions(frame);
                             }
@@ -299,7 +299,7 @@ int main() {
                         overview.frames = length;
                         overview.begin = u32((unsigned long long)(length) * a / 20);
                         overview.end = u32((unsigned long long)(length) * b / 20);
-                        recur::display(state, input, frame);
+                        recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
                         ++frames;
                         collect_captions(frame);
                     }
@@ -311,7 +311,7 @@ int main() {
         input.track = 1;
         for (u32 v = 0; v <= 100; ++v) {
             input.slots[recur::kFit] = at(v / 100.0);
-            recur::display(state, input, frame);
+            recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             collect_captions(frame);
         }
         overview.assigned = 1;
@@ -343,12 +343,12 @@ int main() {
         input.elapsed = 17;
         frame = recur::Frame();
         recur::display_reset(state);
-        for (u32 f = 0; f < 30; ++f) recur::display(state, input, frame);
+        for (u32 f = 0; f < 30; ++f) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
         const auto text = [&](u32 slot) { return std::string(frame.texts[slot].chars); };
         if (text(0) != "fit" || text(4) != "0") { std::printf("FAIL: without Shift the header shows fit\n"); ++failures; }
         const u32 unlit = frame.nodes[recur::mark_first].shade;
         input.shift = 1;
-        for (u32 f = 0; f < 60; ++f) recur::display(state, input, frame);
+        for (u32 f = 0; f < 60; ++f) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
         if (text(0) != "start" || text(1) != "window" || text(2) != "gain" || text(3) != "end" ||
             text(4) != "0.50s" || text(5) != "3.00s" || text(6) != "+0" || text(7) != "3.50s" || std::strcmp(frame.header[2], "+0")) {
             std::printf("FAIL: Shift's row reads %s %s %s %s / %s %s %s\n", text(0).c_str(), text(1).c_str(), text(2).c_str(),
@@ -389,7 +389,7 @@ int main() {
         {
             const recur::Frame held = frame;
             input.shift = 0;
-            recur::display(state, input, frame);
+            recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             if (!hint_shown(false)) { std::printf("FAIL: the overlay stays after Shift\n"); ++failures; }
             u32 edge = 0;
             for (u32 n = 0; n < recur::node_total; ++n) edge += std::memcmp(&held.nodes[n], &frame.nodes[n], sizeof(opxy::draw::Node)) != 0;
@@ -400,13 +400,13 @@ int main() {
                     std::printf("FAIL: letting go of Shift moves node %u\n", n); ++failures; break;
                 }
             const recur::Frame after = frame;
-            recur::display(state, input, frame);
+            recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             if (std::memcmp(&after, &frame, sizeof frame)) { std::printf("FAIL: the screen changes at rest after Shift\n"); ++failures; }
             input.shift = 1;
-            recur::display(state, input, frame);
+            recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
         }
         for (u32 i = 0; i < 4; ++i) input.shown[i] = opxy::u8(4 + i);
-        for (u32 f = 0; f < 30; ++f) recur::display(state, input, frame);
+        for (u32 f = 0; f < 30; ++f) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
         if (text(0) != "start" || text(2) != "gain" || text(6) != "+0" || text(3) != "end") {
             std::printf("FAIL: page 2's Shift row reads %s .. %s %s\n", text(0).c_str(), text(2).c_str(), text(3).c_str());
             ++failures;
@@ -415,7 +415,7 @@ int main() {
         // with no gain known (gain_unavailable), its cell shows nothing.
         for (i32 g = -30; g <= 20; ++g) {
             overview.gain = g;
-            recur::display(state, input, frame);
+            recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             char expect[8];
             std::snprintf(expect, sizeof expect, "%c%d", g < 0 ? '-' : '+', g < 0 ? -g : g);
             if (text(6) != expect) { std::printf("FAIL: gain %d reads '%s'\n", g, text(6).c_str()); ++failures; }
@@ -423,7 +423,7 @@ int main() {
             if (w < 0 || w > 53) { std::printf("FAIL: the gain caption '%s' is %.1f px wide\n", frame.texts[6].chars, w); ++failures; }
         }
         overview.gain = opxy::draw::gain_unavailable;
-        recur::display(state, input, frame);
+        recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
         if (text(2) != "" || text(6) != "" || frame.header[2][0]) { std::printf("FAIL: an unknown gain shows '%s' '%s'\n", text(2).c_str(), text(6).c_str()); ++failures; }
         overview.gain = 0;
         overview.begin = 0; overview.end = 176400;
@@ -449,7 +449,7 @@ int main() {
             overview.gain = g;
             frame = recur::Frame();
             recur::display_reset(state);
-            recur::display(state, input, frame);
+            recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             double tallest = 0;
             for (u32 b = 0; b < recur::sample_view::sample_columns; ++b) {
                 double top, bottom;
@@ -464,12 +464,12 @@ int main() {
         overview.gain = opxy::draw::gain_unavailable;
         frame = recur::Frame();
         recur::display_reset(state);
-        recur::display(state, input, frame);
+        recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
         recur::Frame unknown = frame;
         overview.gain = 0;
         frame = recur::Frame();
         recur::display_reset(state);
-        recur::display(state, input, frame);
+        recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
         if (std::memcmp(&unknown.nodes[recur::sample_line], &frame.nodes[recur::sample_line], sizeof(opxy::draw::Node) * (1 + recur::sample_view::sample_columns))) {
             std::printf("FAIL: an unknown gain changes the waveform\n"); ++failures;
         }
@@ -484,7 +484,7 @@ int main() {
         overview.generation = 2;
         frame = recur::Frame();
         recur::display_reset(state);
-        recur::display(state, input, frame);
+        recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
         double t, b;
         const double y = recur::rule_y;
         if (!column(10, t, b) || b > y || t > y - 4) { std::printf("FAIL: a bin of positive values doesn't stand above the line\n"); ++failures; }
@@ -496,7 +496,7 @@ int main() {
         u32 most = 0, taken = 0;
         for (u32 f = 0; f < 20; ++f) {
             const recur::Frame was = frame;
-            recur::display(state, input, frame);
+            recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             u32 changed = 0;
             for (u32 n = 0; n <= recur::sample_view::sample_columns; ++n)
                 changed += std::memcmp(&was.nodes[recur::sample_line + n], &frame.nodes[recur::sample_line + n], sizeof(opxy::draw::Node)) != 0;
@@ -520,7 +520,7 @@ int main() {
             input.elapsed = 17;
             frame = recur::Frame();
             recur::display_reset(state);
-            for (u32 f = 0; f < 60; ++f) recur::display(state, input, frame);
+            for (u32 f = 0; f < 60; ++f) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             const u32 bits = 1 + g, side = 1u << bits, cells = side * side;
             u32 ticks = 0;
             bool placed = true;
@@ -536,7 +536,7 @@ int main() {
             const u32 expect = g == 2 ? side - 1 : cells - 1;
             if (ticks != expect || !placed) { std::printf("FAIL: %u x %u shows %u cuts on the tape (expected %u)%s\n", side, side, ticks, expect, placed ? "" : ", off the slices"); ++failures; }
             recur::Frame before = frame;
-            recur::display(state, input, frame);
+            recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             if (std::memcmp(&before, &frame, sizeof frame)) { std::printf("FAIL: the screen changes at rest\n"); ++failures; }
         }
     }
@@ -554,7 +554,7 @@ int main() {
             input.elapsed = 17;
             frame = recur::Frame();
             recur::display_reset(state);
-            for (u32 f = 0; f < 30; ++f) recur::display(state, input, frame);
+            for (u32 f = 0; f < 30; ++f) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             widths[fit] = (frame.paths[recur::reading].points[16].x - frame.paths[recur::reading].points[48].x) / 1024.0;
         }
         const double slice_px = 88200.0 / 16 * 312 / 352800;
@@ -592,7 +592,7 @@ int main() {
                             recur::display_reset(state);
                             for (u32 f = 0; f < 90; ++f) {
                                 if (f == 30) { input.note_serial = 1; input.held_notes = 1; }
-                                recur::display(state, input, frame);
+                                recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
                                 invalid_frames += !opxy::draw::valid(frame);
                                 for (u32 p = 0; p < recur::paths; ++p) {
                                     i32 lo = 0, hi = 0;
@@ -628,12 +628,12 @@ int main() {
             input.track = 1; input.elapsed = 17; input.amp = amp;
             frame = recur::Frame();
             recur::display_reset(state);
-            recur::display(state, input, frame);
+            recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             input.note_serial = 1; input.held_notes = 1;
             i32 widest = 0;
-            for (u32 f = 0; f < held_frames; ++f) { recur::display(state, input, frame); widest = std::max(widest, std::abs(state.swing)); }
+            for (u32 f = 0; f < held_frames; ++f) { recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame); widest = std::max(widest, std::abs(state.swing)); }
             input.held_notes = 0; input.note_off_serial = 1;
-            for (u32 f = 0; f < after_frames; ++f) recur::display(state, input, frame);
+            for (u32 f = 0; f < after_frames; ++f) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             return Run{state.held_ms, after_frames ? std::abs(state.swing) : widest};
         };
         const i32 unknown = opxy::draw::envelope_unavailable;
@@ -649,7 +649,7 @@ int main() {
             input.track = 1; input.elapsed = 17; input.amp = opxy::draw::Envelope{0, 0, 0x7fffffff, release};
             input.note_serial = 1; input.note_off_serial = 1;
             u32 f = 1;
-            for (; f < 60 * 60 && state.swell.level; ++f) recur::display(state, input, frame);
+            for (; f < 60 * 60 && state.swell.level; ++f) recur::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             return f;
         };
         const u32 longer = stops_after(at(0.3)), shorter = stops_after(at(0.7));

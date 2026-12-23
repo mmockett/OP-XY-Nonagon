@@ -2,7 +2,7 @@
 // sdk.py's tooling/cpu.py estimates synths (it does not time sample engines):
 // render_sample is timed against the SDK's reference loop, a table oscillator
 // through a one-pole low-pass of about 590 Blackfin instructions a block.
-//   clang++ -std=c++11 -O2 -I<sdk>/sdk/include tools/bench.cpp -o bench && ./bench
+//   clang++ -std=c++17 -O2 -DOPXY_SDK_V2 -I.opxy/generated -I<sdk>/sdk/include tools/bench.cpp -o bench && ./bench
 #include "../sample.cpp"
 #include <chrono>
 #include <cstdio>

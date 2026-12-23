@@ -84,14 +84,14 @@ inline void put(Frame& frame, u32 n, i32 x, i32 y, i32 scale, u32 grey, Paint pa
     place(frame, n, x, y, scale, grey, paint);
 }
 // Places a node turned, when it is not already so.
-inline void put_turned(Frame& frame, u32 n, i32 x, i32 y, i32 scale, Turn t, u32 grey, Paint paint = stroke) {
+inline void put_turned(Frame& frame, u32 n, i32 x, i32 y, i32 scale, Turn t, u32 grey, Paint paint = opxy::draw::Paint::stroke) {
     const Node& d = frame.nodes[n];
     if (d.x == x && d.y == y && d.scale == scale && d.cos == t.cos && d.sin == t.sin && d.shade == grey && d.paint == paint)
         return;
     place(frame, n, x, y, scale, grey, paint);
     turn(frame, n, t);
 }
-inline void conceal(Frame& frame, u32 n) { put(frame, n, hidden_x * unit, hidden_y * unit, unit, 0, keep); }
+inline void conceal(Frame& frame, u32 n) { put(frame, n, hidden_x * unit, hidden_y * unit, unit, 0, opxy::draw::Paint::keep); }
 inline bool shown(const Frame& frame, u32 n) { return frame.nodes[n].x != hidden_x * unit; }
 // Shows an authored node in place, or hides it.
 inline void show_if(Frame& frame, u32 n, bool show, u32 grey, Paint paint) {
@@ -247,10 +247,10 @@ inline void display_reset(DisplayState& state) {
     state.initialized = 0;   // the next frame snaps everything into place
 }
 
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SynthScreenInput& input, Frame& frame) {
     using namespace opxy::draw;
     using namespace screen;
-    const i32* slots = input.slots;
+    const i32* slots = input.slots().data();
 
     // The header.
     char values[8][header_capacity];
@@ -261,15 +261,15 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
 
     // Time.
     const NoteEvents events = state.notes.update(input);
-    const bool fresh = !state.initialized || state.track != input.track;
-    const bool reduced = input.reduced_motion != 0;
-    const i32 dt = fresh ? 0 : clamp(input.elapsed, 0, 102);
+    const bool fresh = !state.initialized || state.track != input.track().firmwareIndex();
+    const bool reduced = input.reducedMotion() != 0;
+    const i32 dt = fresh ? 0 : clamp(input.elapsed(), 0, 102);
     const u32 keep = fresh || reduced ? 0u : page_header_detail::remaining(static_cast<u32>(dt));
-    const bool held = input.held_notes != 0 && input.held_notes <= 128;
+    const bool held = input.heldNotes().valueOr(opxy::draw::notes_unavailable) != 0 && input.heldNotes().valueOr(opxy::draw::notes_unavailable) <= 128;
     if (fresh) {
         state.initialized = 1;
-        state.track = input.track;
-        state.serial = input.note_serial;
+        state.track = input.track().firmwareIndex();
+        state.serial = input.noteSerial();
         for (u32 i = 0; i < drink::classes; ++i) state.d[i] = 0, state.s[i] = state.s0[i] = drink::clear;
         state.owed = state.tail = 0;
         state.tap_phase = 0;
@@ -293,13 +293,13 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // With the amp envelope known, they sound until the envelope ends them,
     // at its level (heard, Q15); a note finds the drink settled when the last
     // frame heard nothing.
-    const bool started = !fresh && input.note_serial != state.serial;
+    const bool started = !fresh && input.noteSerial() != state.serial;
     const bool was_heard = nonagon_amp::sounding(state.amp) && nonagon_amp::level(state.amp) > 0;
     const bool follows = nonagon_amp::follow(state.amp, input, started);
     const i32 heard = follows ? nonagon_amp::level(state.amp) : 32768;
     const bool audible = follows && nonagon_amp::sounding(state.amp) && heard > 0;
     if (events.hold_ended) state.tail = release;
-    const i32 elapsed = fresh ? 0 : clamp(input.elapsed, 0, 1024);
+    const i32 elapsed = fresh ? 0 : clamp(input.elapsed(), 0, 1024);
     const bool was_sounding = follows ? was_heard : held || state.tail > 0;
     state.tail = state.tail > elapsed ? state.tail - elapsed : 0;
     const bool sounding = follows ? audible : held || state.tail > 0;
@@ -327,7 +327,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         state.stirred = stir;
         tapped = true;
     }
-    state.serial = input.note_serial;
+    state.serial = input.noteSerial();
     const u32 step = drink::tap_step(slots[TAPS]);
     if (blocks > 0) {
         drink::advance(state.s, rate, static_cast<u32>(blocks));
@@ -348,9 +348,9 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         outline(frame, node::vessel, points, state.key, true);
         state.cup = cup;
     }
-    put(frame, node::vessel, cx, scene::vessel_y * unit, 2 * unit, grey::mug, stroke);
-    show_if(frame, node::handle_china, cup == 0, grey::mug, stroke);
-    show_if(frame, node::handle_tin, cup == 2, grey::mug, stroke);
+    put(frame, node::vessel, cx, scene::vessel_y * unit, 2 * unit, grey::mug, opxy::draw::Paint::stroke);
+    show_if(frame, node::handle_china, cup == 0, grey::mug, opxy::draw::Paint::stroke);
+    show_if(frame, node::handle_tin, cup == 2, grey::mug, opxy::draw::Paint::stroke);
 
     // ---- The drink: its surface eased to the fill, curling up at the walls;
     // the stir's vortex (a parabola that keeps the drink's volume) and each
@@ -407,7 +407,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         }
         for (u32 i = 0; i < 64; ++i) points[i] = ring[(i + 16) & 63];
         outline(frame, node::surface, points, state.key, fresh);
-        put(frame, node::surface, cx, level, 2 * unit, grey::spoon, stroke);
+        put(frame, node::surface, cx, level, 2 * unit, grey::spoon, opxy::draw::Paint::stroke);
     }
     // The drink's lines: every fourth for pale milk (powder 0) to every one
     // for thick chocolate; each frothy while bubbles fill the drink at its
@@ -432,8 +432,8 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
                 if (lines >= 6) continue;
                 ++lines;
             }
-            show_if(frame, node::water + k, show && !frothy, grey::quiet, stroke);
-            show_if(frame, node::froth + k, show && frothy, grey::detail, stroke);
+            show_if(frame, node::water + k, show && !frothy, grey::quiet, opxy::draw::Paint::stroke);
+            show_if(frame, node::froth + k, show && frothy, grey::detail, opxy::draw::Paint::stroke);
         }
     }
     // Under half stirred (stir), powder lies in a heap on the floor and clumps
@@ -443,14 +443,14 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         const u32 stir = drink::q16(slots[STIR]), left = stir < 32768 ? 65535 - 2 * stir : 0;
         const i32 heap = static_cast<i32>(left >> 6);   // Q10 scale
         if (heap < 120) conceal(frame, node::heap);
-        else put(frame, node::heap, cx + scene::heap_x * unit, floor, heap / 16 * 16, grey::quiet, fill_and_stroke);
+        else put(frame, node::heap, cx + scene::heap_x * unit, floor, heap / 16 * 16, grey::quiet, opxy::draw::Paint::fill_and_stroke);
         // Clumps at shares of the drink's depth (Q10), and swirls narrowing to the floor.
         const i32 clump_up[3] = {300, 520, 160}, clump_x[3] = {40, 46, 18};   // clear of the spoon's way
         const u32 clumps = (left * 3 + 32768) >> 16;
         for (u32 k = 0; k < node::clumps; ++k) {
             const i32 y = (floor - (h >> 10) * clump_up[k]) / unit * unit;
             if (k >= clumps || y < level + 5 * unit) { conceal(frame, node::clump + k); continue; }
-            put(frame, node::clump + k, cx + clump_x[k] * unit, y, unit, grey::quiet, fill_and_stroke);
+            put(frame, node::clump + k, cx + clump_x[k] * unit, y, unit, grey::quiet, opxy::draw::Paint::fill_and_stroke);
         }
         const i32 swirl_up[4] = {800, 590, 390, 200}, swirl_size[4] = {1024, 880, 740, 600};
         const u32 swirls = (stir * 4 + 32768) >> 16;
@@ -459,7 +459,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             if (k >= swirls || y < level + 6 * unit) { conceal(frame, node::swirl + k); continue; }
             // Each swirl follows the slosh a little later than the one above it, by whole pixels.
             const i32 sway = ((state.slosh * sine(sloshing - 500 * static_cast<i32>(k))) >> 10) / unit * unit;
-            put(frame, node::swirl + k, cx + sway, y, swirl_size[k], grey::detail, stroke);
+            put(frame, node::swirl + k, cx + sway, y, swirl_size[k], grey::detail, opxy::draw::Paint::stroke);
         }
     }
 
@@ -516,7 +516,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             }
             outline(frame, node::spoon, points, state.key, fresh);
             const i32 half = plate::half_length[0] + (((plate::half_length[1] - plate::half_length[0]) >> 4) * m >> 6);   // Q10 px
-            put(frame, node::spoon, tip_x + ((half >> 4) * t.cos >> 6), tip_y + ((half >> 4) * t.sin >> 6), 2 * unit, grey::spoon, stroke);
+            put(frame, node::spoon, tip_x + ((half >> 4) * t.cos >> 6), tip_y + ((half >> 4) * t.sin >> 6), 2 * unit, grey::spoon, opxy::draw::Paint::stroke);
         }
         // Silver's bowl shines; wood is grained along its handle and in its bowl.
         const bool silver = m >= 512;
@@ -545,7 +545,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         for (u32 k = 0; k < node::rings; ++k) {
             const i32 age = state.ring_age[k];
             if (age < 0 || age > 358 || reduced) { state.ring_age[k] = -1; conceal(frame, node::ring + k); continue; }
-            put(frame, node::ring + k, plate::tip_x + 8 * unit, floor - unit, 1024 + age * 14 / 5, grey::detail, stroke);
+            put(frame, node::ring + k, plate::tip_x + 8 * unit, floor - unit, 1024 + age * 14 / 5, grey::detail, opxy::draw::Paint::stroke);
             state.ring_age[k] = age + elapsed;
         }
     }
@@ -577,7 +577,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             if (near && !fresh) continue;
             if (moved >= budget && !fresh) continue;
             ++moved;
-            put(frame, id, cx + plate::across[b], y, r, grey::detail, stroke);
+            put(frame, id, cx + plate::across[b], y, r, grey::detail, opxy::draw::Paint::stroke);
         }
         state.turn = (state.turn + 7) % node::bubbles;
     }
@@ -594,7 +594,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             const u32 row = k / 10, at = (k * 7 + row * 5) % 10;
             const i32 u = (-scene::inner + 6) * unit + static_cast<i32>(at) * ((2 * scene::inner - 12) * unit / 9) + static_cast<i32>(row) * radius;
             const i32 lift = radius * (1 + 2 * static_cast<i32>(row));   // the second row sits on the first
-            put(frame, id, cx + u, (level - lift) / unit * unit, r, grey::detail, stroke);
+            put(frame, id, cx + u, (level - lift) / unit * unit, r, grey::detail, opxy::draw::Paint::stroke);
         }
     }
 
@@ -619,7 +619,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             if (state.pop_age[k] < 0 || reduced) { state.pop_age[k] = -1; conceal(frame, id); continue; }
             const i32 age = state.pop_age[k];
             if (age > 160) { state.pop_age[k] = -1; conceal(frame, id); continue; }
-            put(frame, id, cx + state.pop_x[k] * unit, level - 768, 683 + age * 4, grey::detail, stroke);
+            put(frame, id, cx + state.pop_x[k] * unit, level - 768, 683 + age * 4, grey::detail, opxy::draw::Paint::stroke);
             state.pop_age[k] = age + elapsed;
         }
     }

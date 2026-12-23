@@ -192,7 +192,7 @@ void play(const double* c, const std::vector<Art>& art, const std::string& name,
             in.held_notes = 1;
         }
         if (t == 63) in.held_notes = 0;
-        display(state, in, frame);
+        display(state, opxy::SynthScreenInput{in, false, {}, {}, {}}, frame);
         if (t % 3 == 0 || t < 8) check_frame(frame, art, name + " frame " + std::to_string(t));
     }
 }

@@ -1,6 +1,6 @@
 #pragma once
-#include <opxy/q15.hpp>
-#include <opxy/types.hpp>
+#include <opxy/math/Q15.hpp>
+#include <opxy/core/Types.hpp>
 #include "plate.h"
 
 // Sand's physics, shared by the sound and the screen: the plate's mode shapes,

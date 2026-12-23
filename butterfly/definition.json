@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "butterfly",
   "name": "Butterfly",
   "press": "page",
@@ -13,7 +13,10 @@
         "minimum": 0,
         "maximum": 0.5
       },
-      "display": "ratio"
+      "slot": 0,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     },
     {
       "id": "coupling",
@@ -24,7 +27,10 @@
         "minimum": 0,
         "maximum": 2
       },
-      "display": "ratio"
+      "slot": 1,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     },
     {
       "id": "spread",
@@ -35,7 +41,11 @@
         "minimum": 3,
         "maximum": 48
       },
-      "display": "semitones"
+      "slot": 2,
+      "unit": "semitones",
+      "caption": "valueWithUnit",
+      "precision": 1,
+      "sign": "always"
     },
     {
       "id": "strike",
@@ -46,7 +56,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 3,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "glow",
@@ -57,8 +69,10 @@
         "minimum": 40,
         "maximum": 8000
       },
-      "display": "duration",
-      "control": 0
+      "control": 0,
+      "slot": 4,
+      "unit": "ms",
+      "caption": "valueWithUnit"
     },
     {
       "id": "site",
@@ -69,8 +83,11 @@
         "minimum": 0,
         "maximum": 8
       },
-      "display": "ratio",
-      "control": 1
+      "control": 1,
+      "slot": 5,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     },
     {
       "id": "tilt",
@@ -81,8 +98,11 @@
         "minimum": 0,
         "maximum": 3
       },
-      "display": "ratio",
-      "control": 2
+      "control": 2,
+      "slot": 6,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     },
     {
       "id": "wingbeat",
@@ -93,8 +113,10 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent",
-      "control": 3
+      "control": 3,
+      "slot": 7,
+      "unit": "none",
+      "caption": "stock00to99"
     }
   ],
   "presets": {
@@ -194,5 +216,50 @@
       "texts": 16,
       "palette": 16
     }
+  },
+  "savedOrder": {
+    "parameters": [
+      [
+        "flux",
+        false,
+        []
+      ],
+      [
+        "coupling",
+        false,
+        []
+      ],
+      [
+        "spread",
+        false,
+        []
+      ],
+      [
+        "strike",
+        false,
+        []
+      ],
+      [
+        "glow",
+        false,
+        []
+      ],
+      [
+        "site",
+        false,
+        []
+      ],
+      [
+        "tilt",
+        false,
+        []
+      ],
+      [
+        "wingbeat",
+        false,
+        []
+      ]
+    ],
+    "shift": []
   }
 }

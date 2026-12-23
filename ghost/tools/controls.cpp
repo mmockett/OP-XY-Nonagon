@@ -2,7 +2,7 @@
 // default (Seance), on a held A3: the README's control table. With --fifths,
 // each measure at 21 points and its flattest fifth of travel, as a share of
 // its whole change (a name fragment after it picks the measures).
-//   clang++ -std=c++11 -O2 -I<sdk>/sdk/include tools/controls.cpp -o controls && ./controls [--fifths [name]]
+//   clang++ -std=c++17 -O2 -DOPXY_SDK_V2 -I.opxy/generated -I<sdk>/sdk/include tools/controls.cpp -o controls && ./controls [--fifths [name]]
 #include "../tests/analysis.h"
 #include <algorithm>
 #include <cstdio>

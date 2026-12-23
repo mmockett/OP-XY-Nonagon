@@ -1,5 +1,5 @@
 #pragma once
-#include <opxy/sample_engine.hpp>
+#include <opxy/sample_engine/SampleEngine.hpp>
 #include "recur.h"
 
 namespace recur {

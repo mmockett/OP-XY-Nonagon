@@ -1,5 +1,5 @@
 #pragma once
-#include <opxy/page_header.hpp>
+#include <opxy/ui/PageHeader.hpp>
 #include "amp.h"
 #include "flight.h"
 
@@ -34,7 +34,7 @@ struct Scene {
     u32 source;
 };
 
-// A sound-wave ring or the projectile as drawn: Q10 pixels, and the ring's radius (0: hidden).
+// A sound-wave ring or the projectile as drawn: Q10 pixels, and the ring's radius (0: opxy::draw::Paint::hidden).
 struct Mark { i32 x, y, r; };
 
 struct DisplayState {

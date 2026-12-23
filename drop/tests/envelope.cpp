@@ -125,7 +125,7 @@ Run play(const double* c, const Amp& e, int hold, int after, bool again, int not
     std::memset(&frame, 0, sizeof frame);
     drop::display_reset(state);
     Run r = {14695981039346656037ull, 0, 0, 0, -1, 0, 0};
-    for (int t = 0; t < 6; ++t) drop::display(state, input, frame);
+    for (int t = 0; t < 6; ++t) drop::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     static int count[4096];
     const int frames = hold + after;
     for (int t = 0; t < frames; ++t) {
@@ -135,7 +135,7 @@ Run play(const double* c, const Amp& e, int hold, int after, bool again, int not
         }
         if (t == hold || (again && t == hold + 60)) { input.note_off_serial += input.held_notes; input.held_notes = 0; }
         last = frame;
-        drop::display(state, input, frame);
+        drop::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         if (!valid(frame)) { std::printf("FAIL frame %d: not valid\n", t); ++failures; }
         if (outlines) {
             char when[64];
